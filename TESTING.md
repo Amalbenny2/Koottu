@@ -5,13 +5,14 @@ Environment: Linux, Chromium, local stand-in (PostgreSQL 16 plus a small Python 
 ## Tested and passing
 **Security rules (12 tests, `tests/test_security.py`):** closed tables, signed-out access refused, adults only and ownership, mutual match and chat privacy, silent decline, playdate confirmation, blocking, private posts and photos, storage folder isolation, staff-only moderation, rate limit, account deletion.
 
-**Browser (26 flows, `tests/e2e.py`):** sign up and 18+ check; pet setup with photo; photo post; discover, pass, undo, filters; interest with note; accept and match; messages both ways; playdate; follow, like, comments; notifications; settings, second pet, edit profile; reload keeps session; report; moderator hides a post; block and unblock; shared link after log in; wrong password; account deletion; log out; app files cached and page opens offline; withdraw interest; decline; follow approval on a private profile; unmatch; account suspension; no sideways scrolling on main screens at 320px.
+**Browser (28 flows, `tests/e2e.py`):** sign up and 18+ check; pet setup with photo; photo post; discover, pass, undo, filters; interest with note; accept and match; messages both ways; playdate; follow, like, comments; notifications; settings, second pet, edit profile; reload keeps session; report; moderator hides a post; block and unblock; shared link after log in; wrong password; account deletion; log out; app files cached and page opens offline; withdraw interest; decline; follow approval on a private profile; unmatch; account suspension; no sideways scrolling on main screens at 320px; emoji picker and large emoji messages; double-tap like.
 
 Phone width 390px (landing, discover, chat checked for sideways scrolling) and one desktop profile page.
 
 **Code check:** TypeScript passes, using loose stand-in types for React (`types/shim.d.ts`), so it is weaker than a normal check.
 
 ## Not tested
+- Double-tap and the emoji picker on a real touch screen
 - A real Supabase project: SQL, accounts, email confirmation, password reset, photo storage
 - Google sign-in
 - Windows, and a real `npm install` (package downloads were blocked where this was built, so there is no lock file)

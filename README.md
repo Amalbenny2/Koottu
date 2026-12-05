@@ -79,5 +79,7 @@ dev/db.sh koottu_test && python3 -m pytest -q tests
 dev/db.sh koottu_e2e && python3 tests/e2e.py
 ```
 
+See ROADMAP.md for what comes next.
+
 ## Not in this release
 Stories, reels and video, communities and events, push notifications, saved posts, multi-photo posts, live connections (chat refreshes every few seconds), full Malayalam, distance-based search, breeding. Account deletion is immediate. Google sign-in is off unless you configure it.

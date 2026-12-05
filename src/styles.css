@@ -146,3 +146,17 @@ footer{padding-block:32px 40px;color:var(--moss)}
 .hero-art{margin:0}.hero-art figcaption{text-align:right;margin-top:4px}.nav .row{gap:8px}
 .col-app>form.col{padding-bottom:20px}.chatlog{padding-bottom:90px;scroll-margin-bottom:140px}.chatlog>div:last-child{scroll-margin-bottom:150px}
 button:disabled{opacity:.5;cursor:default}
+/* emoji input and double-tap like */
+.emo{display:flex;flex-direction:column;gap:6px;min-width:0}.emo.up{flex-direction:column-reverse}
+.emo-row{display:flex;align-items:center;gap:4px;min-width:0}.emo-row .in{min-width:0}.emo-row .ib{font-size:22px}
+.emo-panel{border:1.5px solid var(--line);border-radius:16px;background:var(--surface);padding:6px}
+.emo-tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);padding-bottom:4px}.emo-tabs button{flex:1;min-height:40px;border-radius:10px;font-size:20px}.emo-tabs button[aria-pressed="true"]{background:var(--mist)}
+.emo-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(40px,1fr));max-height:168px;overflow:auto}.emo-grid button{height:42px;font-size:24px;border-radius:10px}
+.composer form{align-items:flex-end}
+.bub.big{background:none;border:0;padding:2px 4px;font-size:40px;line-height:1.2}.bub.me.big{background:none}
+.quick{display:flex;justify-content:space-between}.quick button{font-size:24px;min-width:40px;min-height:44px}
+.tap{position:relative;touch-action:manipulation;cursor:pointer;user-select:none;-webkit-user-select:none}
+.pop{position:absolute;inset:0;display:grid;place-items:center;font-size:96px;pointer-events:none;animation:pop .9s ease-out forwards;text-shadow:0 4px 18px rgba(0,0,0,.35)}
+@keyframes pop{0%{transform:scale(.3);opacity:0}25%{transform:scale(1.15);opacity:1}45%{transform:scale(1)}80%{opacity:1}100%{opacity:0}}
+@media(prefers-reduced-motion:reduce){.pop{animation-duration:.01s;animation-delay:.8s}}
+.top-align{align-items:flex-end}

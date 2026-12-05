@@ -70,6 +70,10 @@ def run(browser):
     expect(a.locator(".bub")).to_have_text("Hello from Luna's parent")
     a.get_by_label("Message").fill("Hi! Saturday?"); btn(a, "Send").click()
     expect(b.locator(".bub").nth(1)).to_have_text("Hi! Saturday?", timeout=10000); step("messages arrive both ways (polling)")
+    btn(a, "Add emoji").click(); btn(a, "🐾").click(); btn(a, "🐶").click(); expect(a.get_by_label("Message")).to_have_value("🐾🐶"); shot(a, "10-emoji")
+    btn(a, "Send").click(); expect(b.locator(".bub.big")).to_have_text("🐾🐶", timeout=10000)
+    a.get_by_label("Message").fill("ab"); a.get_by_label("Message").press("ArrowLeft"); btn(a, "Add emoji").click(); btn(a, "Hearts").click(); btn(a, "💚").click()
+    expect(a.get_by_label("Message")).to_have_value("a💚b"); a.get_by_label("Message").fill(""); step("emoji picker inserts at the cursor; emoji messages arrive large")
     a.get_by_role("button", name="Plan a playdate").click(); a.get_by_label("Public place").fill("Subhash Park, Kochi")
     a.get_by_label("Date and time").fill("2027-02-01T17:00"); a.get_by_label("My pet's vaccinations are up to date").check(); btn(a, "Send plan").click()
     expect(a.get_by_text("Waiting for them to confirm")).to_be_visible()
@@ -78,10 +82,13 @@ def run(browser):
 
     a.goto(BASE + "#/pet/luna_test"); btn(a, "Follow").click(); expect(btn(a, "Following")).to_be_visible(); shot(a, "06-profile")
     a.goto(BASE + "#/home"); expect(a.get_by_text("Luna at the park")).to_be_visible()
-    btn(a, "Like").click(); expect(a.get_by_text("1 like", exact=True)).to_be_visible()
+    a.locator(".tap").dblclick(); expect(a.get_by_text("1 like", exact=True)).to_be_visible()
+    a.wait_for_timeout(500); a.locator(".tap").dblclick(); expect(btn(a, "Like")).to_have_attribute("aria-pressed", "true"); expect(a.get_by_text("1 like", exact=True)).to_be_visible()
+    btn(a, "Like").click(); expect(a.get_by_text("0 likes", exact=True)).to_be_visible(); btn(a, "Like").click(); step("double-tap likes once and never unlikes")
     btn(a, "Comment").click()
     for i, t in enumerate(["So sweet", "Lovely photo"]):
         a.get_by_label("Add a comment").fill(t); btn(a, "Post").click(); expect(a.get_by_role("dialog").get_by_text(t)).to_be_visible()
+    btn(a, "Add 🔥").click(); expect(a.get_by_label("Add a comment")).to_have_value("🔥")
     close_sheet(a); expect(a.get_by_text("View 2 comments")).to_be_visible(); shot(a, "07-feed"); step("follow, feed, like, two comments")
 
     b.goto(BASE + "#/notifications"); expect(b.get_by_text("commented on your post").first).to_be_visible(); step("notifications shown")

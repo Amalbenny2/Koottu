@@ -3,6 +3,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { rpc } from "./supabase";
 import { Pet, DISTRICTS, place, useApp, useData, useAction, Bar, Load, Empty, Field, Select, Chips, Photo, Avatar, Icon, go, ago } from "./ui";
 import { PURPOSES, SafetySheet, NoteSheet, MatchSheet } from "./pets";
+import { EmojiInput, onlyEmoji } from "./emoji";
 
 type Filters = Record<string, string>;
 const readF = (): Filters => { try { return JSON.parse(localStorage.getItem("koottu.filters") || "{}"); } catch { return {}; } };
@@ -66,8 +67,8 @@ export function Chat({ id }: { id: string }) {
       <button className="btn soft block" onClick={() => sheet(<PlanSheet match={id} after={q.reload} />)}><Icon n="cal" /> Plan a playdate</button>
       {d.playdates.map((p: any) => <div className="card pad plan" key={p.id}><b>{p.status === "confirmed" ? "Playdate confirmed" : "Playdate proposed"}</b><span>{p.place} · {new Date(p.starts_at).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}</span>
         <div className="row">{p.status === "proposed" && !p.mine && <button className="btn sm" onClick={() => act(async () => { await rpc("answer_playdate", { p_id: p.id, p_confirm: true }); await q.reload(); })}>Confirm</button>}{p.status === "proposed" && p.mine && <span className="small muted grow">Waiting for them to confirm</span>}<button className="btn soft sm" onClick={() => act(async () => { await rpc("answer_playdate", { p_id: p.id, p_confirm: false }); await q.reload(); })}>Cancel plan</button></div></div>)}
-      <div className="chatlog" aria-live="polite">{!d.messages.length && <p className="muted center">You matched. Start with a hello.</p>}{d.messages.map((m: any) => <div key={m.id} className={"bub" + (m.mine ? " me" : "")}>{m.body}</div>)}<div ref={end} /></div>
-      <div className="composer"><form onSubmit={send}><input className="in grow" value={text} maxLength={1000} onChange={(e) => setText(e.target.value)} placeholder="Message" aria-label="Message" /><button className="ib" aria-label="Send" disabled={busy}><Icon n="send" /></button></form></div>
+      <div className="chatlog" aria-live="polite">{!d.messages.length && <p className="muted center">You matched. Start with a hello.</p>}{d.messages.map((m: any) => <div key={m.id} className={"bub" + (m.mine ? " me" : "") + (onlyEmoji(m.body) ? " big" : "")}>{m.body}</div>)}<div ref={end} /></div>
+      <div className="composer"><form onSubmit={send}><EmojiInput up label="Message" placeholder="Message" max={1000} value={text} set={setText} /><button className="ib" aria-label="Send" disabled={busy}><Icon n="send" /></button></form></div>
     </>)}</Load></>);
 }
 function PlanSheet({ match, after }: { match: string; after: () => void }) {

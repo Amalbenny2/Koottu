@@ -2,6 +2,7 @@
 import React, { useState } from "react";
 import { rpc, uploadPhoto, removeMedia, mediaUrl } from "./supabase";
 import { Pet, DISTRICTS, place, useApp, useData, useAction, Bar, Load, Empty, Field, Select, Chips, Photo, Icon, go } from "./ui";
+import { EmojiInput } from "./emoji";
 
 const TRAITS = ["Friendly", "Playful", "Calm", "Curious", "Gentle", "Energetic", "Shy", "Vocal"];
 export const PURPOSES = ["Friendship", "Playdate", "Companionship"];
@@ -40,7 +41,7 @@ export function PetForm({ pet, district, onSaved }: { pet?: Pet; district: strin
     <Field label="District"><Select options={DISTRICTS} value={f.district} onChange={set("district")} /></Field>
     <div><b>Temperament</b><Chips label="Temperament" options={TRAITS} value={traits} onChange={(v) => setTraits(flip(traits, v).slice(0, 6))} /></div>
     <div><b>Looking for</b><Chips label="Looking for" options={PURPOSES} value={purposes} onChange={(v) => setPurposes(flip(purposes, v))} /></div>
-    <Field label="Short biography"><textarea className="in" rows={3} maxLength={160} value={f.bio} onChange={set("bio")} /></Field>
+    <div className="f">Short biography<EmojiInput label="Short biography" rows={3} max={160} value={f.bio} set={(bio) => setF((x) => ({ ...x, bio }))} /></div>
     <label className="row"><input type="checkbox" checked={f.private} onChange={(e) => setF({ ...f, private: e.target.checked })} /> Private profile (approve followers before they see posts)</label>
     {err && <p className="err" role="alert">{err}</p>}<button className="btn block" disabled={busy}>{busy ? "Saving…" : pet ? "Save changes" : "Add pet"}</button>
   </form>);
@@ -58,7 +59,7 @@ export function SafetySheet({ pet, postId, matchId, after }: { pet: Pet; postId?
 
 export function NoteSheet({ target, after }: { target: Pet; after: (match: string | null) => void }) {
   const { pet, sheet } = useApp(); const [note, setNote] = useState(""); const [act, busy] = useAction();
-  return (<><h3>Send {target.name}'s parent a note</h3><Field label="Your note"><textarea className="in" rows={3} maxLength={200} value={note} onChange={(e) => setNote(e.target.value)} /></Field>
+  return (<><h3>Send {target.name}'s parent a note</h3><div className="f">Your note<EmojiInput label="Your note" rows={3} max={200} value={note} set={setNote} /></div>
     <button className="btn block" disabled={busy} onClick={() => act(async () => { const r = await rpc("express_interest", { p_pet: pet.id, p_target: target.id, p_note: note }); sheet(null); after(r.match_id); })}>Send interest</button></>);
 }
 export function MatchSheet({ other, matchId }: { other: Pet; matchId: string }) {

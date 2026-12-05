@@ -1,8 +1,9 @@
 // Feed, comments, create post and notifications.
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { rpc, uploadPhoto, removeMedia } from "./supabase";
 import { Pet, useApp, useData, useAction, Bar, Load, Empty, Field, Chips, Photo, Avatar, Icon, go, ago } from "./ui";
 import { SafetySheet } from "./pets";
+import { EmojiInput, REACTIONS } from "./emoji";
 
 export function Home() {
   const { pet, me } = useApp(); const [older, setOlder] = useState<any[]>([]); const [end, setEnd] = useState(false); const [act, busy] = useAction();
@@ -16,14 +17,21 @@ export function Home() {
     </>); }}</Load></>);
 }
 function PostCard({ post, onGone, onChange }: { post: any; onGone: () => void; onChange: (p: any) => void }) {
-  const { pet, sheet, toast } = useApp(); const [p, setP] = useState(post); const [act] = useAction();
+  const { pet, sheet, toast } = useApp(); const [p, setP] = useState(post); const [act, busy] = useAction();
+  const [heart, setHeart] = useState(0); const lastTap = useRef(0);
   useEffect(() => setP(post), [post]);
   const update = (n: any) => { setP(n); onChange(n); };
   const commented = () => setP((x: any) => ({ ...x, comments: x.comments + 1 }));
+  // double-tap likes (never unlikes); the heart button still does both
+  const tap = () => {
+    const now = Date.now(); if (now - lastTap.current > 350) { lastTap.current = now; return; }
+    lastTap.current = 0; setHeart(now);
+    if (!p.liked && !busy) act(async () => { await rpc("toggle_like", { p_pet: pet.id, p_post: p.id }); update({ ...p, liked: true, likes: p.likes + 1 }); });
+  };
   const share = async () => { try { await navigator.clipboard.writeText(`${location.origin}${location.pathname}#/pet/${p.pet.username}`); toast("Profile link copied"); } catch { go("pet/" + p.pet.username); } };
   return (<article className="card post"><div className="row"><a className="row grow" href={"#/pet/" + p.pet.username}><Avatar pet={p.pet} /><b>{p.pet.username}</b></a>
     <button className="ib" aria-label="Post options" onClick={() => sheet(p.pet.mine ? <><h3>Your post</h3><button className="btn danger block" onClick={() => act(async () => { await rpc("delete_post", { p_post: p.id }); await removeMedia([p.image]).catch(() => {}); sheet(null); onGone(); })}>Delete post</button></> : <SafetySheet pet={p.pet} postId={p.id} after={onGone} />)}><Icon n="more" /></button></div>
-    <Photo path={p.image} alt={p.caption || `Photo of ${p.pet.name}`} className="media-img" />
+    <div className="tap" onClick={tap}><Photo path={p.image} alt={p.caption || `Photo of ${p.pet.name}`} className="media-img" />{heart > 0 && <span key={heart} className="pop" aria-hidden="true">❤️</span>}</div>
     <div className="acts"><button className={"ib" + (p.liked ? " liked" : "")} aria-label="Like" aria-pressed={p.liked} onClick={() => act(async () => { await rpc("toggle_like", { p_pet: pet.id, p_post: p.id }); update({ ...p, liked: !p.liked, likes: p.likes + (p.liked ? -1 : 1) }); })}><Icon n="heart" /></button>
       <button className="ib" aria-label="Comment" onClick={() => sheet(<Comments post={p.id} onAdd={commented} />)}><Icon n="chat" /></button><button className="ib" aria-label="Share" onClick={share}><Icon n="send" /></button><span className="grow" /><span className="small muted">{ago(p.created_at)}</span></div>
     <div className="cap"><b>{p.likes} like{p.likes === 1 ? "" : "s"}</b>{p.caption && <div><b>{p.pet.username}</b> {p.caption}</div>}{p.comments > 0 && <button className="muted" onClick={() => sheet(<Comments post={p.id} onAdd={commented} />)}>View {p.comments} comment{p.comments > 1 ? "s" : ""}</button>}</div></article>);
@@ -31,8 +39,9 @@ function PostCard({ post, onGone, onChange }: { post: any; onGone: () => void; o
 function Comments({ post, onAdd }: { post: string; onAdd: () => void }) {
   const { pet } = useApp(); const q = useData(() => rpc("get_comments", { p_post: post }), [post]); const [text, setText] = useState(""); const [act, busy] = useAction();
   return (<><h3>Comments</h3><Load q={q}>{(list: any[]) => list.length ? <>{list.map((c) => <div className="row" key={c.id}><Avatar pet={c.pet} /><div className="grow wrapw"><b>{c.pet.name}</b><div>{c.body}</div></div></div>)}</> : <p className="muted">Be the first to comment.</p>}</Load>
-    <form className="row" onSubmit={(e) => { e.preventDefault(); if (!text.trim()) return; act(async () => { await rpc("add_comment", { p_pet: pet.id, p_post: post, p_body: text }); setText(""); onAdd(); await q.reload(); }); }}>
-      <input className="in grow" value={text} maxLength={300} onChange={(e) => setText(e.target.value)} placeholder="Add a comment" aria-label="Add a comment" /><button className="btn" disabled={busy}>Post</button></form></>);
+    <div className="quick">{REACTIONS.map((r) => <button type="button" key={r} aria-label={"Add " + r} onClick={() => setText((t) => (t + r).slice(0, 300))}>{r}</button>)}</div>
+    <form className="row top-align" onSubmit={(e) => { e.preventDefault(); if (!text.trim()) return; act(async () => { await rpc("add_comment", { p_pet: pet.id, p_post: post, p_body: text }); setText(""); onAdd(); await q.reload(); }); }}>
+      <EmojiInput up label="Add a comment" placeholder="Add a comment" max={300} value={text} set={setText} /><button className="btn" disabled={busy}>Post</button></form></>);
 }
 
 export function Create() {
@@ -40,7 +49,7 @@ export function Create() {
   return (<><Bar title="New post" back="home" /><div className="col">
     {preview ? <img className="full" src={preview} alt="Your selected photo" /> : <Empty title="Add a photo" text="Location data is removed before upload." />}
     <label className="btn soft block">{file ? "Change photo" : "Choose photo"}<input className="vh" type="file" accept="image/*" onChange={(e) => { const f = e.target.files?.[0]; if (f) { setFile(f); setPreview(URL.createObjectURL(f)); } }} /></label>
-    <Field label="Caption"><textarea className="in" rows={3} maxLength={300} value={caption} onChange={(e) => setCaption(e.target.value)} /></Field>
+    <div className="f">Caption<EmojiInput label="Caption" rows={3} max={300} value={caption} set={setCaption} /></div>
     <div><b>Who can see it</b><Chips label="Who can see it" options={["Followers", "Everyone"]} value={aud} onChange={setAud} /></div>
     {me.pets.length > 1 && <div><b>Share from</b><div className="chips">{me.pets.map((p) => <button key={p.id} className={"chip" + (p.id === pet.id ? " on" : "")} onClick={() => setPet(p.id)}>{p.name}</button>)}</div></div>}
     <button className="btn block" disabled={!file || busy} onClick={() => act(async () => {
