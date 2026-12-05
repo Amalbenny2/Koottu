@@ -82,3 +82,18 @@ function PlanSheet({ match, after }: { match: string; after: () => void }) {
       try { await rpc("propose_playdate", { p_match: match, p_place: where, p_at: new Date(when).toISOString() }); sheet(null); toast("Plan sent"); after(); } catch (x: any) { setErr(x.message); } }}>Send plan</button>
     <p className="small muted">Meet in public. Check the place allows pets. Live location is never shared.</p></>);
 }
+
+export function CompanionChat({ id }: { id: string }) {
+  const { pet } = useApp(); const [text, setText] = useState(""); const [act, busy] = useAction();
+  const q = useData(() => rpc("companion_chat", { p_pet: pet.id, p_companion: id }), [pet.id, id]);
+  const end = useRef<HTMLDivElement>(null); const n = q.data?.messages.length;
+  useEffect(() => { end.current?.scrollIntoView({ block: "end" }); }, [n]);
+  const send = (e: React.FormEvent) => { e.preventDefault(); const body = text.trim(); if (!body) return; act(async () => { await rpc("send_to_companion", { p_pet: pet.id, p_companion: id, p_body: body }); setText(""); await q.reload(); }); };
+  const c: Pet | undefined = q.data?.companion;
+  return (<><Bar title={c ? c.name : "AI companion"} back="home" />
+    <div className="card pad aibanner"><b>AI companion</b><span>{c ? c.name : "This companion"} is run by software, not a real pet or parent. Chats are friendly and general - it cannot match, meet or share contacts.</span></div>
+    <Load q={q}>{(d) => (<>
+      <div className="chatlog" aria-live="polite">{!d.messages.length && <p className="muted center">Say hello to {d.companion.name}.</p>}{d.messages.map((m: any) => <div key={m.id} className={"bub" + (m.mine ? " me" : "")}>{m.body}</div>)}<div ref={end} /></div>
+      <div className="composer"><form onSubmit={send}><EmojiInput up label="Message" placeholder="Message" max={1000} value={text} set={setText} /><button className="ib" aria-label="Send" disabled={busy}><Icon n="send" /></button></form></div>
+    </>)}</Load></>);
+}

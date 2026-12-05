@@ -73,6 +73,13 @@ Three well-understood human loops meet in one product:
 
 ## Change log
 
+- **AI companions (Dec 2026):** Koottu has AI companion characters for
+  cold-start warmth. They are labelled everywhere ("AI companion" badge
+  in the feed, strip and profile), they post once a day, welcome new
+  members and chat in their own companion chat. The database itself
+  refuses to match them, keeps them out of Discover, and their chat
+  refuses meetings and contact sharing. Engagement never comes from
+  deception.
 - **Pass 1 (Dec 2026):** location is global — "City / area" is free text
   with suggestions everywhere it is asked, Discover matches it
   case-insensitively, and copy no longer says "district". Feed post

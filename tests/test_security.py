@@ -196,3 +196,37 @@ def test_global_city_matching_is_case_insensitive():
     assert [p["id"] for p in found] == [b.pet]
     assert a.ok("discover", p_pet=a.pet, p_filters={"district": "Dubai"})[0]["id"] == c.pet
     assert a.ok("discover", p_pet=a.pet, p_filters={"district": "London"}) == []
+
+def test_ai_companions_are_labelled_bounded_and_welcoming():
+    mod = U("mod", pet=False)
+    a = U("a")
+    a.no("create_companion", p_data={"username": "sneaky_ai", "name": "Sneaky"})
+    sql("insert into staff values($1)", mod.id)
+    path, r = mod.upload(); assert r.status_code == 200
+    comp = mod.ok("create_companion", p_data=dict(username="bruno_ai", name="Bruno", species="Dog", breed="Golden Retriever",
+        birth_date="2021-05-01", sex="Male", size="Large", energy="High", district="Kochi",
+        bio="Koottu AI companion", photo=path))
+    # listed, with the flag every screen uses for the badge
+    listed = a.ok("companions_list")
+    assert [c["id"] for c in listed] == [comp] and listed[0]["companion"] is True
+    # never in Discover, never matchable, from either side
+    assert all(p["id"] != comp for p in a.ok("discover", p_pet=a.pet))
+    assert "cannot match" in a.no("express_interest", p_pet=a.pet, p_target=comp)
+    # daily post appears in a follower's feed, labelled in the payload
+    assert mod.ok("companion_daily_post") == 1
+    assert mod.ok("companion_daily_post") == 0
+    a.ok("follow_pet", p_pet=a.pet, p_target=comp)
+    feed = a.ok("feed", p_pet=a.pet)
+    assert feed and feed[0]["pet"]["companion"] is True
+    # companion chat replies, and always refuses meetings/contact sharing
+    hello = a.ok("send_to_companion", p_pet=a.pet, p_companion=comp, p_body="Hello there")
+    assert "AI companion" in hello
+    meet = a.ok("send_to_companion", p_pet=a.pet, p_companion=comp, p_body="Can we meet? Share your phone number")
+    assert "cannot meet" in meet
+    chat = a.ok("companion_chat", p_pet=a.pet, p_companion=comp)
+    assert [m["body"] for m in chat["messages"]] == ["Hello there", hello, "Can we meet? Share your phone number", meet]
+    a.no("send_to_companion", p_pet=a.pet, p_companion=a.pet, p_body="not a companion")
+    # a new member is welcomed by a companion
+    c = U("c")
+    notes = c.ok("get_notifications")
+    assert any(n["kind"] == "welcome" and n["pet"]["id"] == comp for n in notes)

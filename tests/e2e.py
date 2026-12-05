@@ -194,6 +194,32 @@ def stories_flow(browser):
     expect(f.get_by_role("dialog").get_by_text("Mimi", exact=True)).to_be_visible(); close_sheet(f)
     btn(f, "Close story").click(); step("F sees Mimi in the story viewers list")
 
+
+def companions_flow(browser):
+    """AI companions: staff creates one, it posts, welcomes, and chats - always labelled."""
+    m = page_for(browser, "mod3"); m.goto(BASE + "#/login")
+    m.get_by_label("Email").fill("mod@example.test"); m.get_by_label("Password").fill("correct-horse-1"); btn(m, "Log in").click()
+    expect(m.locator(".tabs")).to_be_visible()
+    m.goto(BASE + "#/moderation"); expect(m.get_by_role("heading", name="AI companions")).to_be_visible()
+    m.get_by_label("Companion name").fill("Bruno"); m.get_by_label("Companion username").fill("bruno_ai")
+    m.get_by_label("Companion bio").fill("Koottu AI companion, here to help")
+    m.locator("input[type=file]").set_input_files(PHOTO); btn(m, "Create companion").click()
+    expect(m.get_by_text("Bruno · AI")).to_be_visible(); step("staff creates an AI companion")
+    btn(m, "Post today's companion activity").click(); expect(m.get_by_text("Posted for 1 companion")).to_be_visible(); step("companion posts its daily activity")
+    h = page_for(browser, "H"); sign_up(h, "hari@example.test", "Hari", "Poppy", "poppy_test")
+    expect(h.get_by_role("heading", name="AI companions")).to_be_visible()
+    h.goto(BASE + "#/notifications"); expect(h.get_by_text("welcomed you to Koottu")).to_be_visible(); step("companion welcomes the new member")
+    h.goto(BASE + "#/home"); h.get_by_role("link", name=re.compile("Bruno")).click()
+    expect(h.get_by_text("run by software, not a real pet")).to_be_visible(); step("companion profile carries the AI banner")
+    btn(h, "Follow").click(); expect(btn(h, "Following")).to_be_visible()
+    h.goto(BASE + "#/home"); expect(h.get_by_text("AI companion", exact=True).first).to_be_visible(); shot(h, "12-companion-feed"); step("companion's daily post is in the feed, badged AI")
+    h.goto(BASE + "#/pet/bruno_ai"); h.get_by_role("link", name="Chat", exact=True).click()
+    expect(h.get_by_text("cannot match, meet or share contacts")).to_be_visible()
+    h.get_by_label("Message").fill("Hello"); btn(h, "Send").click()
+    expect(h.get_by_text("one of Koottu's AI companions")).to_be_visible()
+    h.get_by_label("Message").fill("Can we meet?"); btn(h, "Send").click()
+    expect(h.get_by_text("I cannot meet, visit or share contact details")).to_be_visible(); shot(h, "13-companion-chat"); step("companion chat replies and refuses meetings")
+
 def pet_id(username):
     with Conn(DSN) as db: return db.q("select id from public.pets where username=$1", username)[0][0]
 
@@ -206,7 +232,7 @@ with tempfile.TemporaryDirectory() as media:
             except Exception: time.sleep(0.2)
         with sync_playwright() as pw:
             browser = pw.chromium.launch()
-            try: run(browser); more_flows(browser); stories_flow(browser)
+            try: run(browser); more_flows(browser); stories_flow(browser); companions_flow(browser)
             except Exception:
                 for i, c in enumerate(browser.contexts):
                     for p in c.pages: p.screenshot(path=str(SHOTS / f"fail-{i}.png"))

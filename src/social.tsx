@@ -13,6 +13,7 @@ export function Home() {
   const reload = () => { setOlder([]); setEnd(false); q.reload(); };
   return (<>{viewing && <StoryViewer group={viewing} onClose={() => { setViewing(null); setSkey((k) => k + 1); }} />}
     <StoriesBar key={skey} onView={setViewing} />
+    <CompanionsStrip />
     <header className="top"><span className="brand">Koottu</span><a className="ib" href="#/notifications" aria-label="Notifications"><Icon n="bell" />{me.unread > 0 && <span className="dot" />}</a><a className="ib" href="#/matches" aria-label="Messages"><Icon n="chat" /></a></header>
     <Load q={q}>{(first: any[]) => { const posts = [...first, ...older.filter((o) => !first.some((f) => f.id === o.id))]; return !posts.length ? <Empty title="Your feed is quiet" text="Follow pets or share your first photo."><div className="chips"><a className="btn" href="#/discover">Discover pets</a><a className="btn soft" href="#/create">Share a photo</a></div></Empty> : (<>
       {posts.map((p) => <PostCard key={p.id} post={p} onGone={reload} onChange={(n) => setOlder((o) => o.map((x) => (x.id === n.id ? n : x)))} />)}
@@ -32,7 +33,7 @@ function PostCard({ post, onGone, onChange }: { post: any; onGone: () => void; o
     if (!p.liked && !busy) act(async () => { await rpc("toggle_like", { p_pet: pet.id, p_post: p.id }); update({ ...p, liked: true, likes: p.likes + 1 }); });
   };
   const share = async () => { try { await navigator.clipboard.writeText(`${location.origin}${location.pathname}#/pet/${p.pet.username}`); toast("Profile link copied"); } catch { go("pet/" + p.pet.username); } };
-  return (<article className="card post"><div className="row"><a className="row grow" href={"#/pet/" + p.pet.username}><Avatar pet={p.pet} /><span className="colname"><b>{p.pet.username}</b><span className="small muted">{place(p.pet.district)}</span></span></a>
+  return (<article className="card post"><div className="row"><a className="row grow" href={"#/pet/" + p.pet.username}><Avatar pet={p.pet} /><span className="colname"><b>{p.pet.username}{p.pet.companion && <span className="tag">AI companion</span>}</b><span className="small muted">{place(p.pet.district)}</span></span></a>
     <button className="ib" aria-label="Post options" onClick={() => sheet(p.pet.mine ? <><h3>Your post</h3><button className="btn danger block" onClick={() => act(async () => { await rpc("delete_post", { p_post: p.id }); await removeMedia([p.image]).catch(() => {}); sheet(null); onGone(); })}>Delete post</button></> : <SafetySheet pet={p.pet} postId={p.id} after={onGone} />)}><Icon n="more" /></button></div>
     <div className="tap" onClick={tap}><Photo path={p.image} alt={p.caption || `Photo of ${p.pet.name}`} className="media-img" />{heart > 0 && <span key={heart} className="pop" aria-hidden="true">❤️</span>}</div>
     <div className="acts"><button className={"ib" + (p.liked ? " liked" : "")} aria-label="Like" aria-pressed={p.liked} onClick={() => act(async () => { await rpc("toggle_like", { p_pet: pet.id, p_post: p.id }); update({ ...p, liked: !p.liked, likes: p.likes + (p.liked ? -1 : 1) }); })}><Icon n="heart" /></button>
@@ -47,6 +48,14 @@ function Comments({ post, onAdd }: { post: string; onAdd: () => void }) {
       <EmojiInput up label="Add a comment" placeholder="Add a comment" max={300} value={text} set={setText} /><button className="btn" disabled={busy}>Post</button></form></>);
 }
 
+
+
+function CompanionsStrip() {
+  const q = useData(() => rpc("companions_list"), []);
+  if (!q.data || !q.data.length) return null;
+  return (<section className="companions" aria-label="AI companions"><h4>AI companions <span className="small muted">· here every day</span></h4>
+    <div className="crow">{q.data.map((c: Pet) => <a key={c.id} className="ctile" href={"#/pet/" + c.username}><Avatar pet={c} /><span>{c.name}</span><span className="tag">AI</span></a>)}</div></section>);
+}
 
 function StoriesBar({ onView }: { onView: (g: any) => void }) {
   const { pet } = useApp();
@@ -125,7 +134,7 @@ export function Create() {
       toast("Shared"); go("home"); })}>{busy ? "Uploading…" : `Share as ${pet.name}`}</button></div></>);
 }
 
-const TEXT: Record<string, string> = { interest: "'s parent is interested", match: " is a new match", message: "'s parent sent a message", follow: " started following you", follow_request: " asked to follow", comment: " commented on your post", playdate: "'s parent proposed a playdate" };
+const TEXT: Record<string, string> = { welcome: " welcomed you to Koottu", interest: "'s parent is interested", match: " is a new match", message: "'s parent sent a message", follow: " started following you", follow_request: " asked to follow", comment: " commented on your post", playdate: "'s parent proposed a playdate" };
 export function Notifications() {
   const { pet, reload } = useApp(); const [act] = useAction();
   const q = useData(async () => { const items = await rpc("get_notifications"); const follows = await rpc("follow_requests", { p_pet: pet.id }); reload(); return { items, follows }; }, [pet.id]);

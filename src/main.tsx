@@ -4,7 +4,7 @@ import { auth, getSession, onSignedOut, rpc } from "./supabase";
 import { AppCtx, Me, Icon, Logo, Bar, Empty, go } from "./ui";
 import { Landing, Auth, ParentSetup } from "./entry";
 import { PetForm, Profile } from "./pets";
-import { Discover, Matches, Chat } from "./match";
+import { Discover, Matches, Chat, CompanionChat } from "./match";
 import { Home, Create, CreateStory, Notifications } from "./social";
 import { Settings, Moderation } from "./settings";
 
@@ -57,6 +57,7 @@ function Root() {
       case "story": return <CreateStory />;
       case "matches": return <Matches />;
       case "chat": return <Chat key={arg} id={arg} />;
+      case "companion": return <CompanionChat key={arg} id={arg} />;
       case "profile": return <Profile />;
       case "pet": return <Profile username={arg} />;
       case "addpet": return <><Bar title="Add a pet" back="profile" /><PetForm district={me.parent!.district} onSaved={addPet} /></>;
@@ -67,7 +68,7 @@ function Root() {
       default: return <Home />;
     }
   };
-  const tab = r === "story" ? "home" : r === "chat" ? "matches" : r === "pet" ? "discover" : ["addpet", "editpet", "settings", "moderation"].includes(r) ? "profile" : TABS.some((t) => t[0] === r) ? r : "home";
+  const tab = r === "companion" ? "home" : r === "story" ? "home" : r === "chat" ? "matches" : r === "pet" ? "discover" : ["addpet", "editpet", "settings", "moderation"].includes(r) ? "profile" : TABS.some((t) => t[0] === r) ? r : "home";
   return wrap(<AppCtx.Provider value={{ me, pet, setPet: selectPet, reload, toast, sheet: setSheet }}>
     <div className="app" {...(sheet ? { inert: true } : {})}><main className="col-app">{page()}</main>
       <nav className="tabs" aria-label="Main"><Logo />{TABS.map(([id, label, icon]) => <a key={id} href={"#/" + id} className={tab === id ? "on" : ""} aria-current={tab === id ? "page" : undefined}><Icon n={icon} /><span>{label}</span></a>)}</nav></div>

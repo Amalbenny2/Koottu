@@ -3,7 +3,7 @@
 Koottu uses familiar patterns from these kinds of apps with its **own** design, name and artwork. It does not copy either app's screens, icons or branding.
 
 ## Already working (tested on the local stand-in)
-Profiles, several pets per account, photo posts, likes, double-tap like, comments, quick reactions, emoji picker, follow and private accounts, notifications, discover with filters, interest with a note, mutual match, chat, playdates, block, report, moderation, stories (24 hours) with a stories bar, full-screen viewer and viewers list.
+Profiles, several pets per account, photo posts, likes, double-tap like, comments, quick reactions, emoji picker, follow and private accounts, notifications, discover with filters, interest with a note, mutual match, chat, playdates, block, report, moderation, stories (24 hours) with a stories bar, full-screen viewer and viewers list, AI companions (labelled, daily posts, welcome, companion chat; never matched).
 
 ## Planned, in this order
 | Stage | What | Database change |

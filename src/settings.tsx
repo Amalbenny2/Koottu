@@ -1,7 +1,7 @@
 // Settings, privacy, account and moderation.
 import React, { useState } from "react";
-import { rpc, auth, getSession, removeMedia } from "./supabase";
-import { CityInput, useApp, useData, useAction, Bar, Load, Empty, Field, Icon, go } from "./ui";
+import { rpc, auth, getSession, removeMedia, uploadPhoto } from "./supabase";
+import { CityInput, useApp, useData, useAction, Bar, Load, Empty, Field, Select, Icon, go } from "./ui";
 
 export function Settings() {
   const { me, reload, toast, sheet } = useApp(); const [act, busy] = useAction();
@@ -32,5 +32,25 @@ export function Moderation() {
   const run = (r: any, action: string) => act(async () => { await rpc("mod_act", { p_report: r.id, p_action: action, p_note: notes[r.id] ?? "" }); toast("Done"); await q.reload(); });
   return (<><Bar title="Moderation" back="settings" /><div className="col"><Load q={q}>{(list: any[]) => !list.length ? <Empty title="Queue is clear" /> : <>{list.map((r) => <div className="card pad" key={r.id}><b>{r.pet} (@{r.username})</b><span className={r.reason === "Animal welfare concern" ? "err" : "muted"}>{r.reason}</span>{r.bio && <p>Bio: {r.bio}</p>}{r.caption && <p>Post caption: {r.caption}</p>}
     <Field label="Reason for your decision"><input className="in" value={notes[r.id] ?? ""} onChange={(e) => setNotes({ ...notes, [r.id]: e.target.value })} /></Field>
-    <div className="chips"><button className="btn soft sm" disabled={busy} onClick={() => run(r, "dismiss")}>Dismiss</button>{r.has_post && <button className="btn soft sm" disabled={busy} onClick={() => run(r, "hide_post")}>Hide post</button>}<button className="btn soft sm" disabled={busy} onClick={() => run(r, "hide_pet")}>Hide pet</button><button className="btn danger sm" disabled={busy} onClick={() => run(r, "suspend")}>Suspend account</button></div></div>)}</>}</Load></div></>);
+    <div className="chips"><button className="btn soft sm" disabled={busy} onClick={() => run(r, "dismiss")}>Dismiss</button>{r.has_post && <button className="btn soft sm" disabled={busy} onClick={() => run(r, "hide_post")}>Hide post</button>}<button className="btn soft sm" disabled={busy} onClick={() => run(r, "hide_pet")}>Hide pet</button><button className="btn danger sm" disabled={busy} onClick={() => run(r, "suspend")}>Suspend account</button></div></div>)}</>}</Load><CompanionAdmin /></div></>);
+}
+
+function CompanionAdmin() {
+  const { toast } = useApp(); const [act, busy] = useAction();
+  const q = useData(() => rpc("companions_list"), []);
+  const [f, setF] = useState({ name: "", username: "", species: "Dog", breed: "", birth_date: "2022-01-01", sex: "Female", size: "Medium", energy: "Medium", district: "Kochi", bio: "" });
+  const [file, setFile] = useState<File | null>(null);
+  const set = (k: string) => (e: any) => setF({ ...f, [k]: e.target.value });
+  return (<div className="card pad"><h3>AI companions</h3>
+    <p className="small muted">Labelled AI characters, run by Koottu. They post daily, welcome new members and chat - they never match or meet.</p>
+    {q.data && q.data.length ? <div className="chips">{q.data.map((c: any) => <span className="chip" key={c.id}>{c.name} · AI</span>)}</div> : <p className="muted small">No companions yet.</p>}
+    <Field label="Companion name"><input className="in" value={f.name} maxLength={40} onChange={set("name")} /></Field>
+    <Field label="Companion username"><input className="in" value={f.username} maxLength={24} autoCapitalize="none" onChange={(e) => setF({ ...f, username: e.target.value.toLowerCase() })} /></Field>
+    <div className="two"><Field label="Species"><Select options={["Dog", "Cat", "Bird", "Rabbit", "Other"]} value={f.species} onChange={set("species")} /></Field>
+      <Field label="City / area"><CityInput value={f.district} onChange={set("district")} /></Field></div>
+    <Field label="Companion bio"><input className="in" value={f.bio} maxLength={160} onChange={set("bio")} /></Field>
+    <label className="btn soft block">{file ? "Change photo" : "Choose photo"}<input className="vh" type="file" accept="image/*" onChange={(e) => setFile(e.target.files?.[0] ?? null)} /></label>
+    <button className="btn block" disabled={busy || !file || !f.name.trim() || !f.username} onClick={() => act(async () => { const photo = await uploadPhoto(file!); try { await rpc("create_companion", { p_data: { ...f, photo } }); } catch (e) { await removeMedia([photo]).catch(() => {}); throw e; } toast("Companion created"); await q.reload(); })}>Create companion</button>
+    <button className="btn soft block" disabled={busy} onClick={() => act(async () => { const n = await rpc("companion_daily_post"); toast(n ? `Posted for ${n} companion${n > 1 ? "s" : ""}` : "Already posted today"); })}>Post today's companion activity</button>
+  </div>);
 }

@@ -178,3 +178,9 @@ button:disabled{opacity:.5;cursor:default}
 .media-img,.pgrid img,.story .pic img,.petcard img{animation:fadein .35s ease}
 @keyframes fadein{from{opacity:0}to{opacity:1}}
 .colname{display:flex;flex-direction:column;line-height:1.25;min-width:0}
+/* AI companions */
+.companions{padding:10px 14px 0}.companions h4{margin:0 0 8px}
+.crow{display:flex;gap:10px;overflow-x:auto;scrollbar-width:none}.crow::-webkit-scrollbar{display:none}
+.ctile{display:flex;align-items:center;gap:8px;background:var(--surface);border:1px solid var(--line);border-radius:99px;padding:5px 12px 5px 5px;white-space:nowrap;font-weight:600}
+.ctile .av{width:34px;height:34px}
+.aibanner{background:#F3F6E6;border-color:var(--mist);align-items:flex-start}
