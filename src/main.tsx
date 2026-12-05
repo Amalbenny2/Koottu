@@ -5,7 +5,7 @@ import { AppCtx, Me, Icon, Logo, Bar, Empty, go } from "./ui";
 import { Landing, Auth, ParentSetup } from "./entry";
 import { PetForm, Profile } from "./pets";
 import { Discover, Matches, Chat } from "./match";
-import { Home, Create, Notifications } from "./social";
+import { Home, Create, CreateStory, Notifications } from "./social";
 import { Settings, Moderation } from "./settings";
 
 const route = () => location.hash.replace(/^#\/?/, "").split("/");
@@ -54,6 +54,7 @@ function Root() {
     switch (r) {
       case "discover": return <Discover />;
       case "create": return <Create />;
+      case "story": return <CreateStory />;
       case "matches": return <Matches />;
       case "chat": return <Chat key={arg} id={arg} />;
       case "profile": return <Profile />;
@@ -66,7 +67,7 @@ function Root() {
       default: return <Home />;
     }
   };
-  const tab = r === "chat" ? "matches" : r === "pet" ? "discover" : ["addpet", "editpet", "settings", "moderation"].includes(r) ? "profile" : TABS.some((t) => t[0] === r) ? r : "home";
+  const tab = r === "story" ? "home" : r === "chat" ? "matches" : r === "pet" ? "discover" : ["addpet", "editpet", "settings", "moderation"].includes(r) ? "profile" : TABS.some((t) => t[0] === r) ? r : "home";
   return wrap(<AppCtx.Provider value={{ me, pet, setPet: selectPet, reload, toast, sheet: setSheet }}>
     <div className="app" {...(sheet ? { inert: true } : {})}><main className="col-app">{page()}</main>
       <nav className="tabs" aria-label="Main"><Logo />{TABS.map(([id, label, icon]) => <a key={id} href={"#/" + id} className={tab === id ? "on" : ""} aria-current={tab === id ? "page" : undefined}><Icon n={icon} /><span>{label}</span></a>)}</nav></div>

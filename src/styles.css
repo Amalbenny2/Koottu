@@ -160,3 +160,13 @@ button:disabled{opacity:.5;cursor:default}
 @keyframes pop{0%{transform:scale(.3);opacity:0}25%{transform:scale(1.15);opacity:1}45%{transform:scale(1)}80%{opacity:1}100%{opacity:0}}
 @media(prefers-reduced-motion:reduce){.pop{animation-duration:.01s;animation-delay:.8s}}
 .top-align{align-items:flex-end}
+
+/* stories bar (stage 1) */
+.stories{display:flex;gap:14px;overflow-x:auto;padding:14px 14px 4px;scrollbar-width:none}
+.stories::-webkit-scrollbar{display:none}
+.story-t{position:relative;display:flex;flex-direction:column;align-items:center;gap:5px;background:none;border:0;padding:0;font:inherit;color:inherit;cursor:pointer;flex:none}
+.story-t .ring img,.story-t .ring .ph{width:60px;height:60px}
+.story-t .ring .ph{border:2.5px solid var(--surface);border-radius:50%;display:grid;place-items:center}
+.story-n{font-size:12px;max-width:68px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.story-add{position:absolute;right:2px;bottom:20px;width:22px;height:22px;border-radius:50%;background:var(--forest);color:#fff;font-weight:700;line-height:1;display:grid;place-items:center;border:2px solid var(--ivory);cursor:pointer}
+.story .pic .ph{width:100%;height:100%;border-radius:18px}

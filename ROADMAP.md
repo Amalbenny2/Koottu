@@ -3,12 +3,12 @@
 Koottu uses familiar patterns from these kinds of apps with its **own** design, name and artwork. It does not copy either app's screens, icons or branding.
 
 ## Already working (tested on the local stand-in)
-Profiles, several pets per account, photo posts, likes, double-tap like, comments, quick reactions, emoji picker, follow and private accounts, notifications, discover with filters, interest with a note, mutual match, chat, playdates, block, report, moderation.
+Profiles, several pets per account, photo posts, likes, double-tap like, comments, quick reactions, emoji picker, follow and private accounts, notifications, discover with filters, interest with a note, mutual match, chat, playdates, block, report, moderation, stories (24 hours) with a stories bar, full-screen viewer and viewers list.
 
 ## Planned, in this order
 | Stage | What | Database change |
 |---|---|---|
-| 1 | Stories (24 hours), story viewer, viewers list | Yes |
+| 1 | ~~Stories (24 hours), story viewer, viewers list~~ Done (migration 0004) | Yes |
 | 2 | Saved posts, several photos per post, explore grid, search, hashtags, edit caption, follower lists | Yes |
 | 3 | Chat: photos, reply to a message, reactions, read receipts, typing indicator, instant delivery | Yes |
 | 4 | Matching: profile prompts, like a specific photo or prompt with a note, more preferences, photo verification by a moderator | Yes |

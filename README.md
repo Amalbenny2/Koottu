@@ -34,6 +34,7 @@ Press **Ctrl+C** in the terminal to stop.
    - `supabase/migrations/0001_schema.sql`
    - `supabase/migrations/0002_functions.sql`
    - `supabase/migrations/0003_storage.sql`
+   - `supabase/migrations/0004_stories.sql`
 
    **Do not run `supabase/local/shim.sql`.** If any file shows an error, stop and copy the exact message.
 3. In the Authentication settings:
@@ -82,4 +83,4 @@ dev/db.sh koottu_e2e && python3 tests/e2e.py
 See ROADMAP.md for what comes next.
 
 ## Not in this release
-Stories, reels and video, communities and events, push notifications, saved posts, multi-photo posts, live connections (chat refreshes every few seconds), full Malayalam, distance-based search, breeding. Account deletion is immediate. Google sign-in is off unless you configure it.
+Reels and video, communities and events, push notifications, saved posts, multi-photo posts, live connections (chat refreshes every few seconds), full Malayalam, distance-based search, breeding. Account deletion is immediate. Google sign-in is off unless you configure it.

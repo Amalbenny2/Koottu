@@ -139,3 +139,51 @@ def test_account_deletion_removes_data():
     assert sql("select count(*) from pets where id=$1", a.pet)[0][0] == "0"
     assert b.ok("my_matches", p_pet=b.pet) == []
     assert a.c.post("/auth/v1/token?grant_type=password", json={"email": a.email, "password": "password123"}).status_code == 400
+
+def test_stories_followers_views_and_expiry():
+    a, b, c = U("a"), U("b"), U("c")
+    path, r = a.upload(); assert r.status_code == 200
+    story = a.ok("create_story", p_pet=a.pet, p_image=path, p_caption="morning walk")
+    # the story is not in a non-follower's bar (the bar is own pets + pets you follow)
+    assert b.ok("stories_feed", p_pet=b.pet) == []
+    # the owner sees their own story, with no viewers yet
+    mine = a.ok("stories_feed", p_pet=a.pet)
+    assert [g["pet"]["id"] for g in mine] == [a.pet] and mine[0]["stories"][0]["id"] == story
+    assert a.ok("story_viewers", p_story=story) == []
+    b.no("story_viewers", p_story=story); b.no("delete_story", p_story=story)
+    # after following, the story appears, viewing is recorded once, and the photo opens
+    assert b.ok("follow_pet", p_pet=b.pet, p_target=a.pet) == "accepted"
+    feed = b.ok("stories_feed", p_pet=b.pet)
+    assert [g["pet"]["id"] for g in feed] == [a.pet] and feed[0]["seen"] is False
+    b.ok("mark_story_viewed", p_pet=b.pet, p_story=story); b.ok("mark_story_viewed", p_pet=b.pet, p_story=story)
+    assert b.ok("stories_feed", p_pet=b.pet)[0]["seen"] is True
+    viewers = a.ok("story_viewers", p_story=story)
+    assert [v["pet"]["id"] for v in viewers] == [b.pet]
+    assert b.sees(path)
+    # a public pet's story can also be opened directly by a non-follower (like a public post)
+    c.ok("mark_story_viewed", p_pet=c.pet, p_story=story)
+    assert c.sees(path)
+    # an expired story disappears for everyone, owner included
+    sql("update stories set expires_at = now() - interval '1 minute' where id=$1", story)
+    assert a.ok("stories_feed", p_pet=a.pet) == [] and b.ok("stories_feed", p_pet=b.pet) == []
+    b.no("mark_story_viewed", p_pet=b.pet, p_story=story)
+    assert not b.sees(path)
+    # the owner can delete a live story; nobody else can post as their pet
+    story2 = a.ok("create_story", p_pet=a.pet, p_image=path, p_caption="again")
+    c.no("create_story", p_pet=a.pet, p_image=path, p_caption="fake")
+    a.ok("delete_story", p_story=story2)
+    assert a.ok("stories_feed", p_pet=a.pet) == []
+
+def test_private_pet_stories_need_follow_approval():
+    a, b = U("a", private=True), U("b")
+    path, r = a.upload(); assert r.status_code == 200
+    story = a.ok("create_story", p_pet=a.pet, p_image=path, p_caption="private moment")
+    assert b.ok("stories_feed", p_pet=b.pet) == []
+    b.no("mark_story_viewed", p_pet=b.pet, p_story=story)
+    assert not b.sees(path)
+    assert b.ok("follow_pet", p_pet=b.pet, p_target=a.pet) == "pending"
+    assert b.ok("stories_feed", p_pet=b.pet) == []
+    a.ok("answer_follow", p_pet=a.pet, p_follower=b.pet, p_accept=True)
+    assert [g["pet"]["id"] for g in b.ok("stories_feed", p_pet=b.pet)] == [a.pet]
+    b.ok("mark_story_viewed", p_pet=b.pet, p_story=story)
+    assert b.sees(path)

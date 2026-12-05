@@ -3,9 +3,9 @@
 Environment: Linux, Chromium, local stand-in (PostgreSQL 16 plus a small Python server). **Not real Supabase.**
 
 ## Tested and passing
-**Security rules (12 tests, `tests/test_security.py`):** closed tables, signed-out access refused, adults only and ownership, mutual match and chat privacy, silent decline, playdate confirmation, blocking, private posts and photos, storage folder isolation, staff-only moderation, rate limit, account deletion.
+**Security rules (14 tests, `tests/test_security.py`):** closed tables, signed-out access refused, adults only and ownership, mutual match and chat privacy, silent decline, playdate confirmation, blocking, private posts and photos, storage folder isolation, staff-only moderation, rate limit, account deletion, stories (followers bar, viewer list, 24-hour expiry, private-pet stories need follow approval, owner-only delete).
 
-**Browser (28 flows, `tests/e2e.py`):** sign up and 18+ check; pet setup with photo; photo post; discover, pass, undo, filters; interest with note; accept and match; messages both ways; playdate; follow, like, comments; notifications; settings, second pet, edit profile; reload keeps session; report; moderator hides a post; block and unblock; shared link after log in; wrong password; account deletion; log out; app files cached and page opens offline; withdraw interest; decline; follow approval on a private profile; unmatch; account suspension; no sideways scrolling on main screens at 320px; emoji picker and large emoji messages; double-tap like.
+**Browser (32 flows, `tests/e2e.py`):** sign up and 18+ check; pet setup with photo; photo post; discover, pass, undo, filters; interest with note; accept and match; messages both ways; playdate; follow, like, comments; notifications; settings, second pet, edit profile; reload keeps session; report; moderator hides a post; block and unblock; shared link after log in; wrong password; account deletion; log out; app files cached and page opens offline; withdraw interest; decline; follow approval on a private profile; unmatch; account suspension; no sideways scrolling on main screens at 320px; emoji picker and large emoji messages; double-tap like; stories: share a story, it appears in the stories bar, owner opens it with no viewers, a follower watches it, and the owner then sees that pet in the viewers list.
 
 Phone width 390px (landing, discover, chat checked for sideways scrolling) and one desktop profile page.
 
@@ -21,4 +21,4 @@ Phone width 390px (landing, discover, chat checked for sideways scrolling) and o
 - Accessibility with a screen reader, many users at once, an independent security review
 
 ## Not implemented
-Stories, reels, communities, events, push notifications, saved posts, multi-photo posts, realtime connections, full Malayalam, distance search, breeding, payments.
+Reels, communities, events, push notifications, saved posts, multi-photo posts, realtime connections, full Malayalam, distance search, breeding, payments.

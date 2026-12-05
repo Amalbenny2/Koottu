@@ -174,6 +174,26 @@ def more_flows(browser):
         s.goto(BASE + "#/" + name); s.wait_for_load_state("networkidle"); no_overflow(s, name + " at 320px"); shot(s, "narrow-" + name)
     step("no sideways scrolling on main screens at 320px")
 
+
+def stories_flow(browser):
+    """Stories: create, watch, 24h viewer list (stage 1 of the roadmap)."""
+    f = page_for(browser, "F"); g = page_for(browser, "G")
+    sign_up(f, "femi@example.test", "Femi", "Rex", "rex_test")
+    sign_up(g, "gita@example.test", "Gita", "Mimi", "mimi_test")
+    g.goto(BASE + "#/pet/rex_test"); btn(g, "Follow").click(); expect(btn(g, "Following")).to_be_visible()
+    f.goto(BASE + "#/story"); f.locator("input[type=file]").set_input_files(PHOTO)
+    f.get_by_label("Story caption").fill("Rex story time"); btn(f, "Share story as Rex").click()
+    expect(btn(f, "Watch your story")).to_be_visible(); step("F shares a story; it appears in the stories bar")
+    btn(f, "Watch your story").click(); expect(f.get_by_role("dialog").get_by_text("Rex story time")).to_be_visible()
+    btn(f, "Seen by 0").click(); expect(f.get_by_text("Nobody has seen this story yet.")).to_be_visible(); close_sheet(f)
+    btn(f, "Close story").click(); step("F opens their own story; no viewers yet")
+    g.goto(BASE + "#/home"); btn(g, "Watch Rex's story").click()
+    expect(g.get_by_role("dialog").get_by_text("Rex story time")).to_be_visible(); shot(g, "11-story")
+    btn(g, "Close story").click(); step("G (a follower) watches Rex's story")
+    f.goto(BASE + "#/home"); btn(f, "Watch your story").click(); btn(f, "Seen by 1").click()
+    expect(f.get_by_role("dialog").get_by_text("Mimi", exact=True)).to_be_visible(); close_sheet(f)
+    btn(f, "Close story").click(); step("F sees Mimi in the story viewers list")
+
 def pet_id(username):
     with Conn(DSN) as db: return db.q("select id from public.pets where username=$1", username)[0][0]
 
@@ -186,7 +206,7 @@ with tempfile.TemporaryDirectory() as media:
             except Exception: time.sleep(0.2)
         with sync_playwright() as pw:
             browser = pw.chromium.launch()
-            try: run(browser); more_flows(browser)
+            try: run(browser); more_flows(browser); stories_flow(browser)
             except Exception:
                 for i, c in enumerate(browser.contexts):
                     for p in c.pages: p.screenshot(path=str(SHOTS / f"fail-{i}.png"))

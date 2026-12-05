@@ -7,10 +7,13 @@ import { EmojiInput, REACTIONS } from "./emoji";
 
 export function Home() {
   const { pet, me } = useApp(); const [older, setOlder] = useState<any[]>([]); const [end, setEnd] = useState(false); const [act, busy] = useAction();
+  const [viewing, setViewing] = useState<any>(null); const [skey, setSkey] = useState(0);
   const q = useData(() => rpc("feed", { p_pet: pet.id }), [pet.id]);
   useEffect(() => { setOlder([]); setEnd(false); }, [pet.id]);
   const reload = () => { setOlder([]); setEnd(false); q.reload(); };
-  return (<><header className="top"><span className="brand">Koottu</span><a className="ib" href="#/notifications" aria-label="Notifications"><Icon n="bell" />{me.unread > 0 && <span className="dot" />}</a><a className="ib" href="#/matches" aria-label="Messages"><Icon n="chat" /></a></header>
+  return (<>{viewing && <StoryViewer group={viewing} onClose={() => { setViewing(null); setSkey((k) => k + 1); }} />}
+    <StoriesBar key={skey} onView={setViewing} />
+    <header className="top"><span className="brand">Koottu</span><a className="ib" href="#/notifications" aria-label="Notifications"><Icon n="bell" />{me.unread > 0 && <span className="dot" />}</a><a className="ib" href="#/matches" aria-label="Messages"><Icon n="chat" /></a></header>
     <Load q={q}>{(first: any[]) => { const posts = [...first, ...older.filter((o) => !first.some((f) => f.id === o.id))]; return !posts.length ? <Empty title="Your feed is quiet" text="Follow pets or share your first photo."><div className="chips"><a className="btn" href="#/discover">Discover pets</a><a className="btn soft" href="#/create">Share a photo</a></div></Empty> : (<>
       {posts.map((p) => <PostCard key={p.id} post={p} onGone={reload} onChange={(n) => setOlder((o) => o.map((x) => (x.id === n.id ? n : x)))} />)}
       {first.length === 10 && !end && <button className="btn soft block" disabled={busy} onClick={() => act(async () => { const more = await rpc("feed", { p_pet: pet.id, p_before: posts[posts.length - 1].created_at }); setOlder([...older, ...more]); if (more.length < 10) setEnd(true); })}>Load older posts</button>}
@@ -42,6 +45,70 @@ function Comments({ post, onAdd }: { post: string; onAdd: () => void }) {
     <div className="quick">{REACTIONS.map((r) => <button type="button" key={r} aria-label={"Add " + r} onClick={() => setText((t) => (t + r).slice(0, 300))}>{r}</button>)}</div>
     <form className="row top-align" onSubmit={(e) => { e.preventDefault(); if (!text.trim()) return; act(async () => { await rpc("add_comment", { p_pet: pet.id, p_post: post, p_body: text }); setText(""); onAdd(); await q.reload(); }); }}>
       <EmojiInput up label="Add a comment" placeholder="Add a comment" max={300} value={text} set={setText} /><button className="btn" disabled={busy}>Post</button></form></>);
+}
+
+
+function StoriesBar({ onView }: { onView: (g: any) => void }) {
+  const { pet } = useApp();
+  const q = useData(() => rpc("stories_feed", { p_pet: pet.id }), [pet.id]);
+  if (!q.data) return null;
+  const groups: any[] = q.data;
+  const own = groups.find((g) => g.pet.id === pet.id);
+  const tile = (g: any) => (
+    <button key={g.pet.id} className="story-t" onClick={() => onView(g)} aria-label={"Watch " + g.pet.name + "'s story"}>
+      <span className={"ring" + (g.seen ? " seen" : "")}><Photo path={g.pet.photo} alt="" /></span>
+      <span className="story-n">{g.pet.name}</span>
+    </button>);
+  return (<div className="stories" aria-label="Stories">
+    <span className="story-t">
+      <button className="story-t" onClick={() => (own ? onView(own) : go("story"))} aria-label={own ? "Watch your story" : "Add to your story"}>
+        <span className={"ring" + (own ? (own.seen ? " seen" : "") : " seen")}><Photo path={pet.photo} alt="" /></span>
+        <span className="story-n">Your story</span>
+      </button>
+      <button className="story-add" aria-label="Add to your story" onClick={() => go("story")}>+</button>
+    </span>
+    {groups.filter((g) => g.pet.id !== pet.id).map(tile)}
+  </div>);
+}
+
+function StoryViewer({ group, onClose }: { group: any; onClose: () => void }) {
+  const { pet, sheet } = useApp(); const [act, busy] = useAction();
+  const [i, setI] = useState(0); const [viewers, setViewers] = useState<any[] | null>(null);
+  const stories: any[] = group.stories; const s = stories[Math.min(i, stories.length - 1)];
+  const next = () => (i + 1 < stories.length ? setI(i + 1) : onClose());
+  useEffect(() => { const t = setTimeout(next, 5000); return () => clearTimeout(t); }, [i, viewers]);
+  useEffect(() => {
+    if (!s) return;
+    if (!s.mine && !s.seen) { s.seen = true; rpc("mark_story_viewed", { p_pet: pet.id, p_story: s.id }).catch(() => {}); }
+    if (s.mine) rpc("story_viewers", { p_story: s.id }).then(setViewers).catch(() => setViewers([])); else setViewers(null);
+  }, [s && s.id]);
+  if (!s) return null;
+  const showViewers = () => sheet(<><h3>Seen by</h3>{viewers && viewers.length ? viewers.map((v: any) => <div className="row" key={v.pet.id}><Avatar pet={v.pet} /><span className="grow"><b>{v.pet.name}</b></span><span className="small muted">{ago(v.at)}</span></div>) : <p className="muted">Nobody has seen this story yet.</p>}</>);
+  return (<div className="story" role="dialog" aria-modal="true" aria-label={group.pet.name + "'s story"}><div className="in-s">
+    <div className="bars">{stories.map((x: any, j: number) => <i key={x.id} className={j <= i ? "on" : ""} />)}</div>
+    <div className="row"><Avatar pet={group.pet} /><b>{group.pet.name}</b><span className="small">{ago(s.created_at)}</span><span className="grow" />
+      <button className="ib" aria-label="Close story" onClick={onClose}><Icon n="x" /></button></div>
+    <div className="pic"><Photo path={s.image} alt={s.caption || `Story photo of ${group.pet.name}`} />
+      {i > 0 && <button style={{ left: 0 }} aria-label="Previous story" onClick={() => setI(i - 1)} />}
+      {i + 1 < stories.length && <button style={{ right: 0 }} aria-label="Next story" onClick={() => setI(i + 1)} />}</div>
+    {s.caption && <p>{s.caption}</p>}
+    {s.mine && <div className="row"><button className="btn soft grow" onClick={showViewers}>Seen by {viewers ? viewers.length : "…"}</button>
+      <button className="btn danger" disabled={busy} onClick={() => act(async () => { await rpc("delete_story", { p_story: s.id }); await removeMedia([s.image]).catch(() => {}); onClose(); })}>Delete</button></div>}
+  </div></div>);
+}
+
+export function CreateStory() {
+  const { me, pet, setPet, toast } = useApp(); const [file, setFile] = useState<File | null>(null); const [preview, setPreview] = useState(""); const [caption, setCaption] = useState(""); const [act, busy] = useAction();
+  return (<><Bar title="New story" back="home" /><div className="col">
+    {preview ? <img className="full" src={preview} alt="Your selected photo" /> : <Empty title="Add a photo" text="Location data is removed before upload. Your story disappears after 24 hours." />}
+    <label className="btn soft block">{file ? "Change photo" : "Choose photo"}<input className="vh" type="file" accept="image/*" onChange={(e) => { const f = e.target.files?.[0]; if (f) { setFile(f); setPreview(URL.createObjectURL(f)); } }} /></label>
+    <div className="f">Caption<EmojiInput label="Story caption" rows={2} max={200} value={caption} set={setCaption} /></div>
+    <p className="muted small">Visible for 24 hours — to everyone if {pet.name}'s profile is public, or to followers only if it is private.</p>
+    {me.pets.length > 1 && <div><b>Share from</b><div className="chips">{me.pets.map((p) => <button key={p.id} className={"chip" + (p.id === pet.id ? " on" : "")} onClick={() => setPet(p.id)}>{p.name}</button>)}</div></div>}
+    <button className="btn block" disabled={!file || busy} onClick={() => act(async () => {
+      const path = await uploadPhoto(file!);
+      try { await rpc("create_story", { p_pet: pet.id, p_image: path, p_caption: caption }); } catch (e) { await removeMedia([path]).catch(() => {}); throw e; }
+      toast("Story shared"); go("home"); })}>{busy ? "Uploading…" : `Share story as ${pet.name}`}</button></div></>);
 }
 
 export function Create() {
