@@ -187,3 +187,12 @@ def test_private_pet_stories_need_follow_approval():
     assert [g["pet"]["id"] for g in b.ok("stories_feed", p_pet=b.pet)] == [a.pet]
     b.ok("mark_story_viewed", p_pet=b.pet, p_story=story)
     assert b.sees(path)
+
+def test_global_city_matching_is_case_insensitive():
+    a = U("a", district="Kochi")
+    b = U("b", district="kochi")
+    c = U("c", district="Dubai")
+    found = a.ok("discover", p_pet=a.pet, p_filters={"district": "KOCHI"})
+    assert [p["id"] for p in found] == [b.pet]
+    assert a.ok("discover", p_pet=a.pet, p_filters={"district": "Dubai"})[0]["id"] == c.pet
+    assert a.ok("discover", p_pet=a.pet, p_filters={"district": "London"}) == []

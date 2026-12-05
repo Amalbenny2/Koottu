@@ -170,3 +170,11 @@ button:disabled{opacity:.5;cursor:default}
 .story-n{font-size:12px;max-width:68px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .story-add{position:absolute;right:2px;bottom:20px;width:22px;height:22px;border-radius:50%;background:var(--forest);color:#fff;font-weight:700;line-height:1;display:grid;place-items:center;border:2px solid var(--ivory);cursor:pointer}
 .story .pic .ph{width:100%;height:100%;border-radius:18px}
+
+/* world-class pass 1: touch feedback and calm image loading */
+.btn,.ib,.chip,.tabs a,.story-t{transition:transform .12s ease, background .15s ease, opacity .15s ease}
+.btn:active{transform:scale(.97)}.ib:active{transform:scale(.9)}.chip:active{transform:scale(.95)}.tabs a:active{transform:scale(.94)}
+.petcard{transition:transform .15s ease}.petcard:active{transform:scale(.99)}
+.media-img,.pgrid img,.story .pic img,.petcard img{animation:fadein .35s ease}
+@keyframes fadein{from{opacity:0}to{opacity:1}}
+.colname{display:flex;flex-direction:column;line-height:1.25;min-width:0}

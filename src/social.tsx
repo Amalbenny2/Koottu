@@ -1,7 +1,7 @@
 // Feed, comments, create post and notifications.
 import React, { useEffect, useRef, useState } from "react";
 import { rpc, uploadPhoto, removeMedia } from "./supabase";
-import { Pet, useApp, useData, useAction, Bar, Load, Empty, Field, Chips, Photo, Avatar, Icon, go, ago } from "./ui";
+import { Pet, place, useApp, useData, useAction, Bar, Load, Empty, Field, Chips, Photo, Avatar, Icon, go, ago } from "./ui";
 import { SafetySheet } from "./pets";
 import { EmojiInput, REACTIONS } from "./emoji";
 
@@ -32,7 +32,7 @@ function PostCard({ post, onGone, onChange }: { post: any; onGone: () => void; o
     if (!p.liked && !busy) act(async () => { await rpc("toggle_like", { p_pet: pet.id, p_post: p.id }); update({ ...p, liked: true, likes: p.likes + 1 }); });
   };
   const share = async () => { try { await navigator.clipboard.writeText(`${location.origin}${location.pathname}#/pet/${p.pet.username}`); toast("Profile link copied"); } catch { go("pet/" + p.pet.username); } };
-  return (<article className="card post"><div className="row"><a className="row grow" href={"#/pet/" + p.pet.username}><Avatar pet={p.pet} /><b>{p.pet.username}</b></a>
+  return (<article className="card post"><div className="row"><a className="row grow" href={"#/pet/" + p.pet.username}><Avatar pet={p.pet} /><span className="colname"><b>{p.pet.username}</b><span className="small muted">{place(p.pet.district)}</span></span></a>
     <button className="ib" aria-label="Post options" onClick={() => sheet(p.pet.mine ? <><h3>Your post</h3><button className="btn danger block" onClick={() => act(async () => { await rpc("delete_post", { p_post: p.id }); await removeMedia([p.image]).catch(() => {}); sheet(null); onGone(); })}>Delete post</button></> : <SafetySheet pet={p.pet} postId={p.id} after={onGone} />)}><Icon n="more" /></button></div>
     <div className="tap" onClick={tap}><Photo path={p.image} alt={p.caption || `Photo of ${p.pet.name}`} className="media-img" />{heart > 0 && <span key={heart} className="pop" aria-hidden="true">❤️</span>}</div>
     <div className="acts"><button className={"ib" + (p.liked ? " liked" : "")} aria-label="Like" aria-pressed={p.liked} onClick={() => act(async () => { await rpc("toggle_like", { p_pet: pet.id, p_post: p.id }); update({ ...p, liked: !p.liked, likes: p.likes + (p.liked ? -1 : 1) }); })}><Icon n="heart" /></button>

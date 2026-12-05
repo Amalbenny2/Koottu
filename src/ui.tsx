@@ -3,7 +3,13 @@ import { mediaUrl } from "./supabase";
 
 export type Pet = { id: string; username: string; name: string; species: string; breed: string; age: number; birth_date: string; sex: string; size: string; energy: string; traits: string[]; purposes: string[]; bio: string; district: string; photo: string | null; private: boolean; mine: boolean };
 export type Me = { parent: { name: string; district: string; bio: string; suspended: boolean } | null; pets: Pet[]; staff: boolean; unread: number };
-export const DISTRICTS = ["Ernakulam", "Thiruvananthapuram", "Kollam", "Pathanamthitta", "Alappuzha", "Kottayam", "Idukki", "Thrissur", "Palakkad", "Malappuram", "Kozhikode", "Wayanad", "Kannur", "Kasaragod"];
+// Location is global and free-text: these are only typing suggestions, never a limit.
+export const CITIES = ["Kochi", "Thiruvananthapuram", "Kollam", "Pathanamthitta", "Alappuzha", "Kottayam", "Idukki", "Thrissur", "Palakkad", "Malappuram", "Kozhikode", "Wayanad", "Kannur", "Kasaragod", "Bengaluru", "Chennai", "Hyderabad", "Mumbai", "Pune", "Delhi", "Kolkata", "Dubai", "Abu Dhabi", "Doha", "Singapore", "London", "New York", "Toronto", "Sydney"];
+export const DISTRICTS = CITIES;
+export function CityInput({ value, onChange }: { value: string; onChange: (e: any) => void }) {
+  return (<><input className="in" list="koottu-cities" value={value} maxLength={60} placeholder="Your city or area" onChange={onChange} />
+    <datalist id="koottu-cities">{CITIES.map((c) => <option key={c} value={c} />)}</datalist></>);
+}
 export const place = (d: string) => (d === "Ernakulam" ? "Kochi, Ernakulam" : d);
 
 type App = { me: Me; pet: Pet; setPet: (id: string) => void; reload: () => Promise<void>; toast: (m: string) => void; sheet: (c: React.ReactNode | null) => void };

@@ -1,13 +1,13 @@
 // Discover, matches, requests and chat.
 import React, { useEffect, useRef, useState } from "react";
 import { rpc } from "./supabase";
-import { Pet, DISTRICTS, place, useApp, useData, useAction, Bar, Load, Empty, Field, Select, Chips, Photo, Avatar, Icon, go, ago } from "./ui";
+import { Pet, place, useApp, useData, useAction, Bar, Load, Empty, Field, Select, Chips, Photo, Avatar, Icon, go, ago } from "./ui";
 import { PURPOSES, SafetySheet, NoteSheet, MatchSheet } from "./pets";
 import { EmojiInput, onlyEmoji } from "./emoji";
 
 type Filters = Record<string, string>;
 const readF = (): Filters => { try { return JSON.parse(localStorage.getItem("koottu.filters") || "{}"); } catch { return {}; } };
-const FILTERS: [string, string, string[]][] = [["purpose", "Looking for", PURPOSES], ["species", "Species", ["Dog", "Cat", "Bird", "Rabbit", "Other"]], ["district", "District", DISTRICTS], ["size", "Size", ["Small", "Medium", "Large"]], ["sex", "Sex", ["Female", "Male"]], ["energy", "Activity level", ["Low", "Medium", "High"]]];
+const FILTERS: [string, string, string[]][] = [["purpose", "Looking for", PURPOSES], ["species", "Species", ["Dog", "Cat", "Bird", "Rabbit", "Other"]], ["district", "City / area", []], ["size", "Size", ["Small", "Medium", "Large"]], ["sex", "Sex", ["Female", "Male"]], ["energy", "Activity level", ["Low", "Medium", "High"]]];
 
 export function Discover() {
   const { pet, sheet, toast } = useApp(); const [filters, setFilters] = useState<Filters>(readF); const [text, setText] = useState(filters.q ?? "");
@@ -16,7 +16,7 @@ export function Discover() {
   const apply = (f: Filters) => { setFilters(f); try { localStorage.setItem("koottu.filters", JSON.stringify(f)); } catch { /* ignore */ } };
   const count = Object.keys(filters).filter((k) => k !== "q").length;
   const openFilters = () => sheet(<FilterSheet value={filters} onApply={(f) => { apply(f); sheet(null); }} />);
-  const why = (p: Pet) => [p.district === pet.district && "Same district", p.energy === pet.energy && `Both have ${p.energy.toLowerCase()} energy`, p.purposes.some((x) => pet.purposes.includes(x)) && "Looking for the same thing", p.species === pet.species && "Same species"].filter(Boolean) as string[];
+  const why = (p: Pet) => [p.district.toLowerCase() === pet.district.toLowerCase() && "Same area", p.energy === pet.energy && `Both have ${p.energy.toLowerCase()} energy`, p.purposes.some((x) => pet.purposes.includes(x)) && "Looking for the same thing", p.species === pet.species && "Same species"].filter(Boolean) as string[];
   const matched = (p: Pet, m: string | null) => { if (m) sheet(<MatchSheet other={p} matchId={m} />); else toast(`Interest sent to ${p.name}'s parent`); setLast(null); q.reload(); };
   return (<><Bar title="Discover" right={<button className="ib" aria-label="Filters" onClick={openFilters}><Icon n="filter" />{count > 0 && <span className="dot" />}</button>} />
     <div className="col"><form className="row" onSubmit={(e) => { e.preventDefault(); const f = { ...filters }; if (text.trim()) f.q = text.trim(); else delete f.q; apply(f); }}>
@@ -34,7 +34,9 @@ export function Discover() {
 }
 function FilterSheet({ value, onApply }: { value: Filters; onApply: (f: Filters) => void }) {
   const [f, setF] = useState<Filters>(value);
-  return (<><h3>Filters</h3>{FILTERS.map(([k, label, opts]) => <Field key={k} label={label}><select className="in" value={f[k] ?? ""} onChange={(e) => { const n = { ...f }; if (e.target.value) n[k] = e.target.value; else delete n[k]; setF(n); }}><option value="">Any</option>{opts.map((o) => <option key={o}>{o}</option>)}</select></Field>)}
+  return (<><h3>Filters</h3>{FILTERS.map(([k, label, opts]) => <Field key={k} label={label}>{k === "district"
+      ? <input className="in" value={f[k] ?? ""} maxLength={60} placeholder="Any city or area" onChange={(e) => { const n = { ...f }; if (e.target.value.trim()) n[k] = e.target.value.trim(); else delete n[k]; setF(n); }} />
+      : <select className="in" value={f[k] ?? ""} onChange={(e) => { const n = { ...f }; if (e.target.value) n[k] = e.target.value; else delete n[k]; setF(n); }}><option value="">Any</option>{opts.map((o) => <option key={o}>{o}</option>)}</select>}</Field>)}
     <button className="btn block" onClick={() => onApply(f)}>Show pets</button><button className="btn ghost block" onClick={() => onApply({})}>Reset</button></>);
 }
 

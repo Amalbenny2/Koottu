@@ -1,7 +1,7 @@
 // Screens before the app: landing, accounts, first-time setup.
 import React, { useState } from "react";
 import { auth, cfg, configured, rpc } from "./supabase";
-import { Logo, Icon, Mark, Field, Select, DISTRICTS, go } from "./ui";
+import { Logo, Icon, Mark, Field, CityInput, go } from "./ui";
 
 export function Landing() {
   const [install, setInstall] = useState(false);
@@ -16,9 +16,9 @@ export function Landing() {
         <div className="chips"><a className="btn" href="#/signup">Create your pet's profile</a><button className="btn soft" onClick={() => to("how")}>How it works</button></div></div>
         <figure className="hero-art"><img src="hero.jpg" alt="A golden retriever and a tabby cat sitting together" /><figcaption className="small muted">Illustrative image</figcaption></figure></section>
       <section className="sec tint" id="how"><div className="wrap"><div className="intro"><h2>How Koottu works</h2></div><div className="g3">
-        {[["Introduce your pet", "Add a photo, personality and what you are looking for. One account can hold several pets."], ["Show interest", "Browse pets by district, size and energy. Send interest, with a short note if you like."], ["Meet when it is mutual", "Chat opens after a match. Plan a playdate in a public place."]].map(([h, t], i) => <div className="card step" key={h}><b>{i + 1}</b><h3>{h}</h3><p className="muted">{t}</p></div>)}</div></div></section>
+        {[["Introduce your pet", "Add a photo, personality and what you are looking for. One account can hold several pets."], ["Show interest", "Browse pets near you, by size and energy. Send interest, with a short note if you like."], ["Meet when it is mutual", "Chat opens after a match. Plan a playdate in a public place."]].map(([h, t], i) => <div className="card step" key={h}><b>{i + 1}</b><h3>{h}</h3><p className="muted">{t}</p></div>)}</div></div></section>
       <section className="sec dark" id="safety"><div className="wrap"><div className="intro"><h2>Built for trust</h2><p>You make every decision for your pet.</p></div><div className="g3">
-        {[["lock", "Private by choice", "Approve followers. Only your district is shown, never your address."], ["shield", "Block and report", "On every profile and post. Reports go to a moderator."], ["heart", "Welfare first", "No pet sales and no breeding listings."]].map(([i, h, t]) => <div key={h}><Icon n={i} /><h3>{h}</h3><p>{t}</p></div>)}</div></div></section>
+        {[["lock", "Private by choice", "Approve followers. Only your city or area is shown, never your address."], ["shield", "Block and report", "On every profile and post. Reports go to a moderator."], ["heart", "Welfare first", "No pet sales and no breeding listings."]].map(([i, h, t]) => <div key={h}><Icon n={i} /><h3>{h}</h3><p>{t}</p></div>)}</div></div></section>
       <section className="sec" id="install"><div className="wrap"><div className="intro"><h2>Keep Koottu on your home screen</h2><p>No app store needed.</p></div>
         <button className="btn" onClick={async () => { if (ask) ask.prompt(); else setInstall(true); }}>Install Koottu</button>
         {install && <div className="card pad"><p><b>Android or desktop Chrome:</b> open the browser menu and choose Install app or Add to Home screen.</p><p><b>iPhone:</b> in Safari, tap Share, then Add to Home Screen.</p></div>}</div></section>
@@ -62,15 +62,15 @@ export function Auth({ mode, onDone }: { mode: "signup" | "login" | "forgot" | "
 }
 
 export function ParentSetup({ onDone }: { onDone: () => void }) {
-  const [name, setName] = useState(""); const [district, setDistrict] = useState(DISTRICTS[0]); const [adult, setAdult] = useState(false); const [err, setErr] = useState("");
+  const [name, setName] = useState(""); const [district, setDistrict] = useState("Kochi"); const [adult, setAdult] = useState(false); const [err, setErr] = useState("");
   return (<div className="auth"><Logo /><div className="prog"><i style={{ width: "50%" }} /></div><span className="small muted">Step 1 of 2</span><h2>About you</h2>
     <form className="col" onSubmit={async (e) => {
       e.preventDefault(); if (!name.trim()) return setErr("Enter your name."); if (!adult) return setErr("Koottu accounts are for adults aged 18 or older.");
       try { await rpc("save_parent", { p_name: name, p_district: district, p_adult: adult }); onDone(); } catch (x: any) { setErr(x.message); }
     }}>
       <Field label="Your name"><input className="in" value={name} maxLength={60} onChange={(e) => setName(e.target.value)} /></Field>
-      <Field label="District"><Select options={DISTRICTS} value={district} onChange={(e: any) => setDistrict(e.target.value)} /></Field>
-      <p className="small muted">Others see your district, never your address.</p>
+      <Field label="City / area"><CityInput value={district} onChange={(e: any) => setDistrict(e.target.value)} /></Field>
+      <p className="small muted">Others see your city or area, never your address.</p>
       <label className="row"><input type="checkbox" checked={adult} onChange={(e) => setAdult(e.target.checked)} /> I confirm I am 18 or older</label>
       {err && <p className="err" role="alert">{err}</p>}<button className="btn block">Continue</button>
     </form>

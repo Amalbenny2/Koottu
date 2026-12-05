@@ -35,6 +35,7 @@ Press **Ctrl+C** in the terminal to stop.
    - `supabase/migrations/0002_functions.sql`
    - `supabase/migrations/0003_storage.sql`
    - `supabase/migrations/0004_stories.sql`
+   - `supabase/migrations/0005_global_location.sql`
 
    **Do not run `supabase/local/shim.sql`.** If any file shows an error, stop and copy the exact message.
 3. In the Authentication settings:

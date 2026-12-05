@@ -1,7 +1,7 @@
 // Pet form, profile and safety actions.
 import React, { useState } from "react";
 import { rpc, uploadPhoto, removeMedia, mediaUrl } from "./supabase";
-import { Pet, DISTRICTS, place, useApp, useData, useAction, Bar, Load, Empty, Field, Select, Chips, Photo, Icon, go } from "./ui";
+import { Pet, CityInput, place, useApp, useData, useAction, Bar, Load, Empty, Field, Select, Chips, Photo, Icon, go } from "./ui";
 import { EmojiInput } from "./emoji";
 
 const TRAITS = ["Friendly", "Playful", "Calm", "Curious", "Gentle", "Energetic", "Shy", "Vocal"];
@@ -38,7 +38,7 @@ export function PetForm({ pet, district, onSaved }: { pet?: Pet; district: strin
       <Field label="Sex"><Select options={["Female", "Male"]} value={f.sex} onChange={set("sex")} /></Field>
       <Field label="Size"><Select options={["Small", "Medium", "Large"]} value={f.size} onChange={set("size")} /></Field>
       <Field label="Activity level"><Select options={["Low", "Medium", "High"]} value={f.energy} onChange={set("energy")} /></Field></div>
-    <Field label="District"><Select options={DISTRICTS} value={f.district} onChange={set("district")} /></Field>
+    <Field label="City / area"><CityInput value={f.district} onChange={set("district")} /></Field>
     <div><b>Temperament</b><Chips label="Temperament" options={TRAITS} value={traits} onChange={(v) => setTraits(flip(traits, v).slice(0, 6))} /></div>
     <div><b>Looking for</b><Chips label="Looking for" options={PURPOSES} value={purposes} onChange={(v) => setPurposes(flip(purposes, v))} /></div>
     <div className="f">Short biography<EmojiInput label="Short biography" rows={3} max={160} value={f.bio} set={(bio) => setF((x) => ({ ...x, bio }))} /></div>

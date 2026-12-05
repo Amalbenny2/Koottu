@@ -1,7 +1,7 @@
 // Settings, privacy, account and moderation.
 import React, { useState } from "react";
 import { rpc, auth, getSession, removeMedia } from "./supabase";
-import { DISTRICTS, useApp, useData, useAction, Bar, Load, Empty, Field, Select, Icon, go } from "./ui";
+import { CityInput, useApp, useData, useAction, Bar, Load, Empty, Field, Icon, go } from "./ui";
 
 export function Settings() {
   const { me, reload, toast, sheet } = useApp(); const [act, busy] = useAction();
@@ -11,7 +11,7 @@ export function Settings() {
     <form className="card pad" onSubmit={(e) => { e.preventDefault(); act(async () => { await rpc("save_parent", { p_name: name, p_district: district, p_bio: me.parent!.bio }); await reload(); toast("Saved"); }); }}>
       <h3>Your details</h3><div className="small muted">{getSession()?.email}</div>
       <Field label="Name"><input className="in" value={name} maxLength={60} onChange={(e) => setName(e.target.value)} /></Field>
-      <Field label="District"><Select options={DISTRICTS} value={district} onChange={(e: any) => setDistrict(e.target.value)} /></Field><button className="btn soft" disabled={busy || !name.trim()}>Save details</button></form>
+      <Field label="City / area"><CityInput value={district} onChange={(e: any) => setDistrict(e.target.value)} /></Field><button className="btn soft" disabled={busy || !name.trim()}>Save details</button></form>
     <div className="card list">{me.pets.map((p) => <a className="li" key={p.id} href={"#/editpet/" + p.id}><span className="grow">{p.name}<div className="small muted">{p.private ? "Private" : "Public"} profile</div></span><Icon n="right" /></a>)}<a className="li" href="#/addpet"><span className="grow">Add a pet</span><Icon n="plus" /></a></div>
     <div className="card pad"><h3>Blocked</h3><Load q={blocks}>{(list: any[]) => list.length ? <>{list.map((b) => <div className="row" key={b.parent_id}><span className="grow">{b.pets || "A pet parent"}</span><button className="btn soft sm" onClick={() => act(async () => { await rpc("unblock", { p_parent: b.parent_id }); await blocks.reload(); })}>Unblock</button></div>)}</> : <p className="muted">Nobody is blocked.</p>}</Load></div>
     <form className="card pad" onSubmit={(e) => { e.preventDefault(); if (pw.length < 8) return toast("Use at least 8 characters."); act(async () => { await auth.setPassword(pw); setPw(""); toast("Password changed"); }); }}>
