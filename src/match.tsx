@@ -60,7 +60,7 @@ export function Chat({ id }: { id: string }) {
   useEffect(() => { end.current?.scrollIntoView({ block: "end" }); }, [n]);
   const send = (e: React.FormEvent) => { e.preventDefault(); const body = text.trim(); if (!body) return; act(async () => { await rpc("send_message", { p_match: id, p_body: body }); setText(""); await q.reload(); }); };
   const other: Pet | undefined = q.data?.other;
-  if (q.error && (!q.data || !q.error.includes("offline"))) return (<><Bar title="Chat" back="matches" /><Empty title="Chat is closed" text={q.error}><a className="btn" href="#/matches">Go to matches</a></Empty></>);
+  if (q.error && (!q.data || !q.error.includes("offline"))) return (<><Bar title="Chat" back="matches" /><Empty title="Chat unavailable" text={q.error}><a className="btn" href="#/matches">Go to matches</a></Empty></>);
   return (<><Bar title={other ? <a href={"#/pet/" + other.username}>{other.name}'s parent</a> : "Chat"} back="matches" right={other && <button className="ib" aria-label="Chat safety options" onClick={() => sheet(<SafetySheet pet={other} matchId={id} after={() => go("matches")} />)}><Icon n="more" /></button>} />
     <Load q={q}>{(d) => (<>
       <button className="btn soft block" onClick={() => sheet(<PlanSheet match={id} after={q.reload} />)}><Icon n="cal" /> Plan a playdate</button>

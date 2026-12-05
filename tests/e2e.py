@@ -125,6 +125,51 @@ def run(browser):
     assert cached and not [u for u in cached if re.search(r"/(auth|rest|storage)/|config\.js", u)], cached
     a.context.set_offline(True); a.reload(); expect(a.locator("body")).to_contain_text(re.compile("Pets Connect|offline", re.I)); step("service worker caches only app files; opens offline")
 
+def more_flows(browser):
+    """Decline, withdraw, unmatch, private follow approval and suspension."""
+    c = page_for(browser, "C"); d = page_for(browser, "D")
+    sign_up(c, "cini@example.test", "Cini", "Bruno", "bruno_test")
+    sign_up(d, "dev@example.test", "Dev", "Kiwi", "kiwi_test")
+    c.goto(BASE + "#/pet/kiwi_test"); btn(c, "Interested").click(); btn(c, "Send interest").click(); expect(btn(c, "Interest sent")).to_be_disabled()
+    c.goto(BASE + "#/matches"); btn(c, "Sent").click(); btn(c, "Withdraw").click(); expect(c.get_by_text("Nothing sent")).to_be_visible()
+    d.goto(BASE + "#/matches"); btn(d, "Requests").click(); expect(d.get_by_text("No requests waiting")).to_be_visible(); step("withdraw interest")
+
+    d.goto(BASE + "#/pet/bruno_test"); btn(d, "Interested").click(); btn(d, "Send interest").click(); expect(btn(d, "Interest sent")).to_be_disabled()
+    c.goto(BASE + "#/matches"); c.reload(); btn(c, "Requests (1)").click(); btn(c, "Decline").click(); expect(c.get_by_text("No requests waiting")).to_be_visible()
+    d.goto(BASE + "#/matches"); expect(d.get_by_text("No matches yet")).to_be_visible(); step("decline: no match is created")
+
+    d.goto(BASE + "#/editpet/" + pet_id("kiwi_test")); d.get_by_label("Private profile").check(); btn(d, "Save changes").click(); expect(d.get_by_role("link", name="Edit profile")).to_be_visible()
+    d.goto(BASE + "#/create"); d.locator("input[type=file]").set_input_files(PHOTO); d.get_by_label("Caption").fill("Kiwi private moment"); btn(d, "Share as Kiwi").click(); expect(d.get_by_text("Kiwi private moment")).to_be_visible()
+    c.goto(BASE + "#/pet/kiwi_test"); expect(c.get_by_text("Follow to see posts")).to_be_visible(); btn(c, "Follow").click(); expect(btn(c, "Requested")).to_be_visible()
+    d.goto(BASE + "#/notifications"); expect(d.get_by_text("wants to follow Kiwi")).to_be_visible(); btn(d, "Approve").click(); expect(d.get_by_text("wants to follow Kiwi")).to_have_count(0)
+    c.goto(BASE + "#/home"); expect(c.get_by_text("Kiwi private moment")).to_be_visible(); step("private profile: posts appear only after follow approval")
+
+    # D already said yes once and was declined; C now sends interest to a third pet to build a match
+    e = page_for(browser, "E"); sign_up(e, "esa@example.test", "Esa", "Tiger", "tiger_test")
+    c.goto(BASE + "#/pet/tiger_test"); btn(c, "Interested").click(); btn(c, "Send interest").click(); expect(btn(c, "Interest sent")).to_be_disabled()
+    e.goto(BASE + "#/matches"); e.reload(); btn(e, "Requests (1)").click(); btn(e, "Accept").click(); btn(e, "Say hello").click()
+    e.get_by_label("Message").fill("Hi from Tiger"); btn(e, "Send").click(); expect(e.locator(".bub")).to_have_count(1)
+    c.goto(BASE + "#/matches"); c.get_by_role("link", name=re.compile("Tiger & Bruno")).click(); expect(c.locator(".bub")).to_have_text("Hi from Tiger")
+    btn(c, "Chat safety options").click(); btn(c, "Unmatch and delete chat").click(); expect(c.get_by_text("No matches yet")).to_be_visible()
+    expect(e.get_by_text("This chat is closed")).to_be_visible(timeout=10000); step("unmatch deletes the chat for both")
+
+    c.goto(BASE + "#/pet/tiger_test"); btn(c, "Report or block").click(); btn(c, "Report").click(); btn(c, "Abusive messages").click(); expect(c.get_by_text("Report sent")).to_be_visible()
+    m = page_for(browser, "mod2"); m.goto(BASE + "#/login"); m.get_by_label("Email").fill("mod@example.test"); m.get_by_label("Password").fill("correct-horse-1"); btn(m, "Log in").click()
+    expect(btn(m, "Post options").or_(m.get_by_text("Your feed is quiet")).first).to_be_visible()
+    m.goto(BASE + "#/moderation"); btn(m, "Suspend account").click(); expect(m.get_by_text("Add a reason")).to_be_visible(); m.get_by_label("Reason for your decision").fill("Abuse, checked in test"); btn(m, "Suspend account").click(); expect(m.get_by_text("Queue is clear")).to_be_visible()
+    e.goto(BASE + "#/home"); e.reload(); expect(e.get_by_text("Account restricted")).to_be_visible()
+    c.goto(BASE + "#/pet/tiger_test"); expect(c.get_by_text("Profile not available")).to_be_visible(); step("suspension locks the account and hides the pet")
+
+    for name in ["home", "discover", "create", "matches", "profile", "settings", "notifications", "addpet"]:
+        s = page_for(browser, "narrow", 320, 640) if name == "home" else s
+        if name == "home":
+            s.goto(BASE + "#/login"); s.get_by_label("Email").fill("cini@example.test"); s.get_by_label("Password").fill("correct-horse-1"); btn(s, "Log in").click(); expect(s.locator(".tabs")).to_be_visible()
+        s.goto(BASE + "#/" + name); s.wait_for_load_state("networkidle"); no_overflow(s, name + " at 320px"); shot(s, "narrow-" + name)
+    step("no sideways scrolling on main screens at 320px")
+
+def pet_id(username):
+    with Conn(DSN) as db: return db.q("select id from public.pets where username=$1", username)[0][0]
+
 with tempfile.TemporaryDirectory() as media:
     srv = subprocess.Popen([sys.executable, str(ROOT / "dev" / "server.py")], env={**os.environ, "DATABASE_URL": DSN, "KOOTTU_MEDIA": media, "PORT": str(PORT), "PYTHONDONTWRITEBYTECODE": "1"},
                            stdout=subprocess.DEVNULL, stderr=open(SHOTS / "server.log", "w"))
@@ -134,7 +179,7 @@ with tempfile.TemporaryDirectory() as media:
             except Exception: time.sleep(0.2)
         with sync_playwright() as pw:
             browser = pw.chromium.launch()
-            try: run(browser)
+            try: run(browser); more_flows(browser)
             except Exception:
                 for i, c in enumerate(browser.contexts):
                     for p in c.pages: p.screenshot(path=str(SHOTS / f"fail-{i}.png"))

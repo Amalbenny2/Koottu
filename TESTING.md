@@ -5,7 +5,7 @@ Environment: Linux, Chromium, local stand-in (PostgreSQL 16 plus a small Python 
 ## Tested and passing
 **Security rules (12 tests, `tests/test_security.py`):** closed tables, signed-out access refused, adults only and ownership, mutual match and chat privacy, silent decline, playdate confirmation, blocking, private posts and photos, storage folder isolation, staff-only moderation, rate limit, account deletion.
 
-**Browser (20 flows, `tests/e2e.py`):** sign up and 18+ check; pet setup with photo; photo post; discover, pass, undo, filters; interest with note; accept and match; messages both ways; playdate; follow, like, comments; notifications; settings, second pet, edit profile; reload keeps session; report; moderator hides a post; block and unblock; shared link after log in; wrong password; account deletion; log out; app files cached and page opens offline.
+**Browser (26 flows, `tests/e2e.py`):** sign up and 18+ check; pet setup with photo; photo post; discover, pass, undo, filters; interest with note; accept and match; messages both ways; playdate; follow, like, comments; notifications; settings, second pet, edit profile; reload keeps session; report; moderator hides a post; block and unblock; shared link after log in; wrong password; account deletion; log out; app files cached and page opens offline; withdraw interest; decline; follow approval on a private profile; unmatch; account suspension; no sideways scrolling on main screens at 320px.
 
 Phone width 390px (landing, discover, chat checked for sideways scrolling) and one desktop profile page.
 
@@ -16,8 +16,7 @@ Phone width 390px (landing, discover, chat checked for sideways scrolling) and o
 - Google sign-in
 - Windows, and a real `npm install` (package downloads were blocked where this was built, so there is no lock file)
 - Real phones, Safari, iPhone and Android installation
-- Follow approval on private profiles in the browser (covered only partly by the database tests)
-- Declining requests, withdrawing interest, unmatch and suspend through the screens
+- Cancelling a playdate, deleting your own post, changing or resetting a password, and the install button, through the screens
 - Accessibility with a screen reader, many users at once, an independent security review
 
 ## Not implemented
