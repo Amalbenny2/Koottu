@@ -1,0 +1,144 @@
+"""Browser test with two real accounts (and a moderator) against the LOCAL stand-in server.
+Run: dev/db.sh koottu_e2e && python3 tests/e2e.py
+It does not test a real Supabase project."""
+import os, subprocess, sys, tempfile, time, urllib.request, pathlib, re
+from playwright.sync_api import sync_playwright, expect
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "dev"))
+from pg import Conn
+PORT = 8791; BASE = f"http://127.0.0.1:{PORT}/"
+DSN = "host=/tmp/koottu-pg port=54329 user=postgres dbname=koottu_e2e"
+SHOTS = pathlib.Path(os.environ.get("SHOTS", tempfile.mkdtemp())); SHOTS.mkdir(exist_ok=True)
+PHOTO = str(ROOT / "public" / "hero.jpg")
+passed = []; errors = []
+
+def step(name): passed.append(name); print("ok -", name, flush=True)
+
+def page_for(browser, who, width=390, height=844):
+    ctx = browser.new_context(viewport={"width": width, "height": height})
+    ctx.route(re.compile(r"https://fonts\.(googleapis|gstatic)\.com/.*"), lambda r: r.abort())
+    p = ctx.new_page(); p.set_default_timeout(8000)
+    p.on("pageerror", lambda e: errors.append(f"{who}: {e}"))
+    return p
+
+def shot(p, name): p.screenshot(path=str(SHOTS / f"{name}.png"))
+def no_overflow(p, where):
+    assert p.evaluate("document.documentElement.scrollWidth <= innerWidth"), f"sideways scroll on {where}"
+def btn(p, name, exact=True): return p.get_by_role("button", name=name, exact=exact)
+def close_sheet(p): btn(p, "Close").click()
+
+def sign_up(p, email, parent, pet, username):
+    p.goto(BASE); p.get_by_role("link", name="Get started").click()
+    p.get_by_label("Email").fill(email); p.get_by_label("Password").fill("correct-horse-1")
+    btn(p, "Create account").click(); expect(p.get_by_role("alert")).to_contain_text("adults")
+    p.get_by_label("I am 18 or older").check(); btn(p, "Create account").click()
+    p.get_by_label("Your name").fill(parent); p.get_by_label("I confirm I am 18 or older").check(); btn(p, "Continue").click()
+    p.get_by_label("Pet name").fill(pet); p.get_by_label("Username").fill(username)
+    p.get_by_label("Birth date").fill("2023-03-10")
+    p.locator("input[type=file]").set_input_files(PHOTO)
+    btn(p, "Add pet").click()
+    expect(p.get_by_text("Your feed is quiet")).to_be_visible()
+
+def run(browser):
+    a = page_for(browser, "A"); b = page_for(browser, "B")
+    a.goto(BASE); expect(a.get_by_role("heading", name="A Social World Where Pets Connect.")).to_be_visible(); no_overflow(a, "landing"); shot(a, "01-landing")
+    sign_up(a, "anu@example.test", "Anu", "Milo", "milo_test"); step("account A: sign up, 18+ check, parent and pet setup with photo")
+    sign_up(b, "biju@example.test", "Biju", "Luna", "luna_test"); step("account B: sign up and setup")
+
+    b.goto(BASE + "#/create"); b.locator("input[type=file]").set_input_files(PHOTO)
+    b.get_by_label("Caption").fill("Luna at the park"); btn(b, "Everyone").click(); btn(b, "Share as Luna").click()
+    expect(b.get_by_text("Luna at the park")).to_be_visible(); step("B shares a photo post")
+
+    a.goto(BASE + "#/discover"); expect(a.get_by_role("heading", name="Luna, 3")).to_be_visible()
+    expect(a.locator(".petcard img")).to_be_visible(); no_overflow(a, "discover"); shot(a, "02-discover")
+    btn(a, "Pass").click(); expect(a.get_by_text("No pets to show")).to_be_visible()
+    btn(a, "Undo last pass").click(); expect(a.get_by_role("heading", name="Luna, 3")).to_be_visible(); step("A: discover, pass and undo")
+    btn(a, "Filters").click(); a.get_by_label("Species").select_option("Cat"); btn(a, "Show pets").click()
+    expect(a.get_by_text("No pets to show")).to_be_visible(); btn(a, "Clear filters").click()
+    expect(a.get_by_role("heading", name="Luna, 3")).to_be_visible(); step("A: filters apply and clear")
+    btn(a, "Add note").click(); a.get_by_label("Your note").fill("Milo would love a walk"); btn(a, "Send interest").click()
+    expect(a.get_by_text("Interest sent to Luna")).to_be_visible(); step("A sends interest with a note")
+
+    b.goto(BASE + "#/matches"); b.get_by_role("button", name="Requests (1)").click()
+    expect(b.get_by_text("Milo would love a walk")).to_be_visible(); shot(b, "03-request")
+    btn(b, "Accept").click(); expect(b.get_by_role("heading", name="It's a match")).to_be_visible(); shot(b, "04-match")
+    btn(b, "Say hello").click(); b.get_by_label("Message").fill("Hello from Luna's parent"); btn(b, "Send").click()
+    expect(b.locator(".bub.me")).to_have_text("Hello from Luna's parent"); step("B accepts, match created, sends first message")
+
+    a.goto(BASE + "#/matches"); a.get_by_role("link", name=re.compile("Luna & Milo")).click()
+    expect(a.locator(".bub")).to_have_text("Hello from Luna's parent")
+    a.get_by_label("Message").fill("Hi! Saturday?"); btn(a, "Send").click()
+    expect(b.locator(".bub").nth(1)).to_have_text("Hi! Saturday?", timeout=10000); step("messages arrive both ways (polling)")
+    a.get_by_role("button", name="Plan a playdate").click(); a.get_by_label("Public place").fill("Subhash Park, Kochi")
+    a.get_by_label("Date and time").fill("2027-02-01T17:00"); a.get_by_label("My pet's vaccinations are up to date").check(); btn(a, "Send plan").click()
+    expect(a.get_by_text("Waiting for them to confirm")).to_be_visible()
+    btn(b, "Confirm").click(); expect(b.get_by_text("Playdate confirmed")).to_be_visible()
+    expect(a.get_by_text("Playdate confirmed")).to_be_visible(timeout=10000); no_overflow(a, "chat"); shot(a, "05-chat"); step("playdate proposed and confirmed")
+
+    a.goto(BASE + "#/pet/luna_test"); btn(a, "Follow").click(); expect(btn(a, "Following")).to_be_visible(); shot(a, "06-profile")
+    a.goto(BASE + "#/home"); expect(a.get_by_text("Luna at the park")).to_be_visible()
+    btn(a, "Like").click(); expect(a.get_by_text("1 like", exact=True)).to_be_visible()
+    btn(a, "Comment").click()
+    for i, t in enumerate(["So sweet", "Lovely photo"]):
+        a.get_by_label("Add a comment").fill(t); btn(a, "Post").click(); expect(a.get_by_role("dialog").get_by_text(t)).to_be_visible()
+    close_sheet(a); expect(a.get_by_text("View 2 comments")).to_be_visible(); shot(a, "07-feed"); step("follow, feed, like, two comments")
+
+    b.goto(BASE + "#/notifications"); expect(b.get_by_text("commented on your post").first).to_be_visible(); step("notifications shown")
+
+    a.goto(BASE + "#/settings"); a.get_by_label("Name").fill("Anu K"); btn(a, "Save details").click(); expect(a.get_by_text("Saved", exact=True)).to_be_visible()
+    a.goto(BASE + "#/addpet"); a.get_by_label("Pet name").fill("Coco"); a.get_by_label("Username").fill("coco_test"); a.get_by_label("Birth date").fill("2024-01-01"); btn(a, "Add pet").click()
+    expect(a.get_by_role("heading", name="Coco", exact=True)).to_be_visible(); btn(a, "Milo").click(); expect(a.get_by_role("heading", name="Milo", exact=True)).to_be_visible()
+    a.get_by_role("link", name="Edit profile").click(); a.get_by_label("Short biography").fill("Likes long walks"); btn(a, "Save changes").click()
+    expect(a.get_by_text("Likes long walks")).to_be_visible(); step("settings, second pet, switch pet, edit profile")
+
+    a.reload(); expect(a.get_by_text("Likes long walks")).to_be_visible(); step("session and data survive a reload")
+
+    a.goto(BASE + "#/home"); btn(a, "Post options").click(); btn(a, "Report").click(); btn(a, "Fake or stolen photos").click()
+    expect(a.get_by_text("Report sent to a moderator")).to_be_visible(); step("A reports a post")
+    m = page_for(browser, "mod"); sign_up(m, "mod@example.test", "Mod", "Pepper", "pepper_test")
+    m.goto(BASE + "#/moderation"); expect(m.get_by_text("Moderation queue is clear")).to_have_count(0); expect(m.get_by_text("Your feed is quiet")).to_be_visible()
+    with Conn(DSN) as db: db.q("insert into public.staff select id from auth.users where email=$1", "mod@example.test")
+    m.reload(); m.goto(BASE + "#/moderation"); expect(m.get_by_text("Fake or stolen photos")).to_be_visible(); shot(m, "08-moderation")
+    m.get_by_label("Reason for your decision").fill("Checked in test"); btn(m, "Hide post").click(); expect(m.get_by_text("Queue is clear")).to_be_visible()
+    a.reload(); expect(a.get_by_text("Your feed is quiet")).to_be_visible(); step("only staff see moderation; hidden post leaves the feed")
+
+    a.goto(BASE + "#/pet/luna_test"); btn(a, "Report or block").click(); btn(a, "Block").click(); btn(a, "Block").click()
+    expect(a.get_by_text("Blocked", exact=True)).to_be_visible()
+    b.goto(BASE + "#/pet/milo_test"); expect(b.get_by_text("Profile not available")).to_be_visible()
+    a.goto(BASE + "#/settings"); btn(a, "Unblock").click(); expect(a.get_by_text("Nobody is blocked.")).to_be_visible(); step("block hides both ways; unblock works")
+
+    d = page_for(browser, "desk", 1280, 800); d.goto(BASE + "#/pet/luna_test"); expect(d.get_by_role("heading", name="Welcome back")).to_be_visible()
+    d.get_by_label("Email").fill("mod@example.test"); d.get_by_label("Password").fill("wrong-password"); btn(d, "Log in").click(); expect(d.get_by_role("alert")).to_contain_text("Invalid")
+    d.get_by_label("Password").fill("correct-horse-1"); btn(d, "Log in").click(); expect(d.get_by_role("heading", name="Luna", exact=True)).to_be_visible()
+    no_overflow(d, "desktop profile"); shot(d, "09-desktop"); step("shared link opens after log in; wrong password rejected; desktop layout")
+
+    b.goto(BASE + "#/settings"); btn(b, "Delete my account").click(); expect(btn(b, "Delete account")).to_be_disabled()
+    b.get_by_label("Type DELETE to confirm").fill("DELETE"); btn(b, "Delete account").click()
+    expect(b.get_by_role("heading", name="A Social World Where Pets Connect.")).to_be_visible()
+    with Conn(DSN) as db: assert db.q("select count(*) from auth.users where email='biju@example.test'")[0][0] == "0"
+    step("account deletion")
+
+    a.goto(BASE + "#/settings"); btn(a, "Log out").click(); expect(a.get_by_role("heading", name="A Social World Where Pets Connect.")).to_be_visible(); step("log out")
+    a.goto(BASE); a.evaluate("navigator.serviceWorker.ready.then(()=>1)"); a.reload()
+    cached = a.evaluate("caches.keys().then(async k=>(await Promise.all(k.map(async n=>(await (await caches.open(n)).keys()).map(r=>r.url)))).flat())")
+    assert cached and not [u for u in cached if re.search(r"/(auth|rest|storage)/|config\.js", u)], cached
+    a.context.set_offline(True); a.reload(); expect(a.locator("body")).to_contain_text(re.compile("Pets Connect|offline", re.I)); step("service worker caches only app files; opens offline")
+
+with tempfile.TemporaryDirectory() as media:
+    srv = subprocess.Popen([sys.executable, str(ROOT / "dev" / "server.py")], env={**os.environ, "DATABASE_URL": DSN, "KOOTTU_MEDIA": media, "PORT": str(PORT), "PYTHONDONTWRITEBYTECODE": "1"},
+                           stdout=subprocess.DEVNULL, stderr=open(SHOTS / "server.log", "w"))
+    try:
+        for _ in range(50):
+            try: urllib.request.urlopen(BASE); break
+            except Exception: time.sleep(0.2)
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch()
+            try: run(browser)
+            except Exception:
+                for i, c in enumerate(browser.contexts):
+                    for p in c.pages: p.screenshot(path=str(SHOTS / f"fail-{i}.png"))
+                print("page errors:", errors); raise
+        assert not errors, errors
+        print(f"\n{len(passed)} flows passed, no page errors. Screenshots: {SHOTS}")
+    finally: srv.terminate()

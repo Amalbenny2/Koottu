@@ -1,0 +1,5 @@
+import { createRequire } from "node:module";
+const sharp = createRequire(import.meta.url)("sharp");
+const mark = (s, off) => `<g transform="translate(${off} ${off}) scale(${s})"><g fill="#FBF7EC"><ellipse cx="10" cy="28" rx="6" ry="7.5" transform="rotate(-24 10 28)"/><ellipse cx="22" cy="13" rx="6.5" ry="8.5" transform="rotate(-8 22 13)"/><ellipse cx="42" cy="13" rx="6.5" ry="8.5" transform="rotate(8 42 13)"/><ellipse cx="54" cy="28" rx="6" ry="7.5" transform="rotate(24 54 28)"/></g><g fill="none" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"><path d="M32 35c-5-9-17-7-18 2-1 8 10 16 18 21" stroke="#FBF7EC"/><path d="M32 35c5-9 17-7 18 2 1 8-10 16-18 21" stroke="#E98C68"/></g></g>`;
+const svg = (frac) => `<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512"><rect width="512" height="512" fill="#14491F"/>${mark(512 * frac / 64, 512 * (1 - frac) / 2)}</svg>`;
+for (const [n, size, f] of [["icon-192", 192, .72], ["icon-512", 512, .72], ["icon-180", 180, .72], ["icon-maskable", 512, .56]]) await sharp(Buffer.from(svg(f))).resize(size).png().toFile(`public/${n}.png`);

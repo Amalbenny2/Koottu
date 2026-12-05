@@ -1,0 +1,15 @@
+{
+  "name": "koottu",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Koottu - A Social World Where Pets Connect",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "build": "node build.mjs",
+    "preview": "node dev/static.mjs",
+    "start": "npm run build && npm run preview",
+    "typecheck": "tsc -p ."
+  },
+  "dependencies": { "react": "19.2.8", "react-dom": "19.2.8" },
+  "devDependencies": { "esbuild": "0.28.2", "typescript": "6.0.3" }
+}

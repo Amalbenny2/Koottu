@@ -1,0 +1,81 @@
+// Discover, matches, requests and chat.
+import React, { useEffect, useRef, useState } from "react";
+import { rpc } from "./supabase";
+import { Pet, DISTRICTS, place, useApp, useData, useAction, Bar, Load, Empty, Field, Select, Chips, Photo, Avatar, Icon, go, ago } from "./ui";
+import { PURPOSES, SafetySheet, NoteSheet, MatchSheet } from "./pets";
+
+type Filters = Record<string, string>;
+const readF = (): Filters => { try { return JSON.parse(localStorage.getItem("koottu.filters") || "{}"); } catch { return {}; } };
+const FILTERS: [string, string, string[]][] = [["purpose", "Looking for", PURPOSES], ["species", "Species", ["Dog", "Cat", "Bird", "Rabbit", "Other"]], ["district", "District", DISTRICTS], ["size", "Size", ["Small", "Medium", "Large"]], ["sex", "Sex", ["Female", "Male"]], ["energy", "Activity level", ["Low", "Medium", "High"]]];
+
+export function Discover() {
+  const { pet, sheet, toast } = useApp(); const [filters, setFilters] = useState<Filters>(readF); const [text, setText] = useState(filters.q ?? "");
+  const [last, setLast] = useState<Pet | null>(null); const [act, busy] = useAction();
+  const q = useData(() => rpc<Pet[]>("discover", { p_pet: pet.id, p_filters: filters }), [pet.id, JSON.stringify(filters)]);
+  const apply = (f: Filters) => { setFilters(f); try { localStorage.setItem("koottu.filters", JSON.stringify(f)); } catch { /* ignore */ } };
+  const count = Object.keys(filters).filter((k) => k !== "q").length;
+  const openFilters = () => sheet(<FilterSheet value={filters} onApply={(f) => { apply(f); sheet(null); }} />);
+  const why = (p: Pet) => [p.district === pet.district && "Same district", p.energy === pet.energy && `Both have ${p.energy.toLowerCase()} energy`, p.purposes.some((x) => pet.purposes.includes(x)) && "Looking for the same thing", p.species === pet.species && "Same species"].filter(Boolean) as string[];
+  const matched = (p: Pet, m: string | null) => { if (m) sheet(<MatchSheet other={p} matchId={m} />); else toast(`Interest sent to ${p.name}'s parent`); setLast(null); q.reload(); };
+  return (<><Bar title="Discover" right={<button className="ib" aria-label="Filters" onClick={openFilters}><Icon n="filter" />{count > 0 && <span className="dot" />}</button>} />
+    <div className="col"><form className="row" onSubmit={(e) => { e.preventDefault(); const f = { ...filters }; if (text.trim()) f.q = text.trim(); else delete f.q; apply(f); }}>
+      <input className="in grow" value={text} onChange={(e) => setText(e.target.value)} placeholder="Search name or breed" aria-label="Search pets" /><button className="ib" aria-label="Search"><Icon n="search" /></button></form>
+      <div className="small muted">Matching for <b>{pet.name}</b>{count ? ` · ${count} filter${count > 1 ? "s" : ""} on` : ""}</div>
+      <Load q={q}>{(list: Pet[]) => { const p = list[0]; return !p ? (<Empty title="No pets to show" text="Try fewer filters, or check back as more parents join."><div className="chips">{(count > 0 || filters.q) && <button className="btn" onClick={() => { setText(""); apply({}); }}>Clear filters</button>}{last && <button className="btn soft" onClick={() => act(async () => { await rpc("undo_pass", { p_pet: pet.id, p_target: last.id }); setLast(null); await q.reload(); })}>Undo last pass</button>}</div></Empty>) : (<>
+        <a className="petcard big" href={"#/pet/" + p.username}><Photo path={p.photo} alt={`${p.name}, ${p.breed}`} /><div className="meta"><h3>{p.name}, {p.age}</h3><div className="muted">{p.sex} · {p.breed} · {place(p.district)}</div><div className="chips">{p.purposes.map((x) => <span className="chip mist" key={x}>{x}</span>)}</div></div></a>
+        <div className="choices">
+          <button disabled={busy} onClick={() => act(async () => { await rpc("pass_pet", { p_pet: pet.id, p_target: p.id }); setLast(p); await q.reload(); })}><i><Icon n="x" /></i>Pass</button>
+          <button onClick={() => sheet(<NoteSheet target={p} after={(m) => matched(p, m)} />)}><i><Icon n="note" /></i>Add note</button>
+          <button className="like" disabled={busy} onClick={() => act(async () => { const r = await rpc("express_interest", { p_pet: pet.id, p_target: p.id }); matched(p, r.match_id); })}><i><Icon n="heart" fill /></i>Interested</button></div>
+        {last && <button className="btn ghost sm" onClick={() => act(async () => { await rpc("undo_pass", { p_pet: pet.id, p_target: last.id }); setLast(null); await q.reload(); })}><Icon n="undo" /> Undo pass on {last.name}</button>}
+        {why(p).length > 0 && <div className="card pad"><h4>Why you see {p.name}</h4>{why(p).map((t) => <div className="row" key={t}><Icon n="check" /><span>{t}</span></div>)}<span className="small muted">Shared details only. Not a health assessment.</span></div>}
+      </>); }}</Load></div></>);
+}
+function FilterSheet({ value, onApply }: { value: Filters; onApply: (f: Filters) => void }) {
+  const [f, setF] = useState<Filters>(value);
+  return (<><h3>Filters</h3>{FILTERS.map(([k, label, opts]) => <Field key={k} label={label}><select className="in" value={f[k] ?? ""} onChange={(e) => { const n = { ...f }; if (e.target.value) n[k] = e.target.value; else delete n[k]; setF(n); }}><option value="">Any</option>{opts.map((o) => <option key={o}>{o}</option>)}</select></Field>)}
+    <button className="btn block" onClick={() => onApply(f)}>Show pets</button><button className="btn ghost block" onClick={() => onApply({})}>Reset</button></>);
+}
+
+export function Matches() {
+  const { pet, sheet, toast } = useApp(); const [tab, setTab] = useState("Matches"); const [act, busy] = useAction();
+  const q = useData(async () => { const [matches, req] = await Promise.all([rpc("my_matches", { p_pet: pet.id }), rpc("requests", { p_pet: pet.id })]); return { matches, ...req }; }, [pet.id], 8000);
+  return (<><Bar title="Matches" /><div className="col"><Load q={q}>{(d) => (<>
+    <div className="seg">{["Matches", "Requests", "Sent"].map((t) => <button key={t} className={tab === t ? "on" : ""} onClick={() => setTab(t)}>{t}{t === "Requests" && d.incoming.length ? ` (${d.incoming.length})` : ""}</button>)}</div>
+    {tab === "Matches" && (d.matches.length ? <div className="card list">{d.matches.map((m: any) => <a className={"li" + (m.unread ? " unread" : "")} key={m.match_id} href={"#/chat/" + m.match_id}><Avatar pet={m.pet} /><div className="grow"><b>{m.pet.name} & {pet.name}</b><div className="small muted clip">{m.last ?? "It's a match. Say hello."}</div></div><span className="small muted">{m.unread ? `${m.unread} new` : ago(m.at)}</span></a>)}</div>
+      : <Empty title="No matches yet" text="When both parents show interest, you will see it here."><a className="btn" href="#/discover">Discover pets</a></Empty>)}
+    {tab === "Requests" && (d.incoming.length ? d.incoming.map((r: any) => <div className="card pad" key={r.pet.id}><a className="row" href={"#/pet/" + r.pet.username}><Avatar pet={r.pet} /><div className="grow"><b>{r.pet.name}'s parent is interested</b><div className="small muted">{r.pet.breed} · {place(r.pet.district)}</div></div></a>{r.note && <p className="note">“{r.note}”</p>}
+      <div className="row"><button className="btn soft grow" disabled={busy} onClick={() => act(async () => { await rpc("respond_interest", { p_pet: pet.id, p_from: r.pet.id, p_accept: false }); toast("Declined privately"); await q.reload(); })}>Decline</button>
+        <button className="btn grow" disabled={busy} onClick={() => act(async () => { const x = await rpc("respond_interest", { p_pet: pet.id, p_from: r.pet.id, p_accept: true }); sheet(<MatchSheet other={r.pet} matchId={x.match_id} />); await q.reload(); })}>Accept</button></div><span className="small muted">They are not told if you decline.</span></div>)
+      : <Empty title="No requests waiting" />)}
+    {tab === "Sent" && (d.sent.length ? <div className="card list">{d.sent.map((r: any) => <div className="li" key={r.pet.id}><Avatar pet={r.pet} /><div className="grow"><b>{r.pet.name}</b><div className="small muted">Waiting for a reply</div></div><button className="btn soft sm" onClick={() => act(async () => { await rpc("withdraw_interest", { p_pet: pet.id, p_target: r.pet.id }); await q.reload(); })}>Withdraw</button></div>)}</div> : <Empty title="Nothing sent" />)}
+  </>)}</Load></div></>);
+}
+
+export function Chat({ id }: { id: string }) {
+  const { sheet } = useApp(); const [text, setText] = useState(""); const [act, busy] = useAction();
+  // Polls while open. Supabase Realtime can replace this later.
+  const q = useData(() => rpc("chat", { p_match: id }), [id], 3000);
+  const end = useRef<HTMLDivElement>(null); const n = q.data?.messages.length;
+  useEffect(() => { end.current?.scrollIntoView({ block: "end" }); }, [n]);
+  const send = (e: React.FormEvent) => { e.preventDefault(); const body = text.trim(); if (!body) return; act(async () => { await rpc("send_message", { p_match: id, p_body: body }); setText(""); await q.reload(); }); };
+  const other: Pet | undefined = q.data?.other;
+  if (q.error && (!q.data || !q.error.includes("offline"))) return (<><Bar title="Chat" back="matches" /><Empty title="Chat is closed" text={q.error}><a className="btn" href="#/matches">Go to matches</a></Empty></>);
+  return (<><Bar title={other ? <a href={"#/pet/" + other.username}>{other.name}'s parent</a> : "Chat"} back="matches" right={other && <button className="ib" aria-label="Chat safety options" onClick={() => sheet(<SafetySheet pet={other} matchId={id} after={() => go("matches")} />)}><Icon n="more" /></button>} />
+    <Load q={q}>{(d) => (<>
+      <button className="btn soft block" onClick={() => sheet(<PlanSheet match={id} after={q.reload} />)}><Icon n="cal" /> Plan a playdate</button>
+      {d.playdates.map((p: any) => <div className="card pad plan" key={p.id}><b>{p.status === "confirmed" ? "Playdate confirmed" : "Playdate proposed"}</b><span>{p.place} · {new Date(p.starts_at).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}</span>
+        <div className="row">{p.status === "proposed" && !p.mine && <button className="btn sm" onClick={() => act(async () => { await rpc("answer_playdate", { p_id: p.id, p_confirm: true }); await q.reload(); })}>Confirm</button>}{p.status === "proposed" && p.mine && <span className="small muted grow">Waiting for them to confirm</span>}<button className="btn soft sm" onClick={() => act(async () => { await rpc("answer_playdate", { p_id: p.id, p_confirm: false }); await q.reload(); })}>Cancel plan</button></div></div>)}
+      <div className="chatlog" aria-live="polite">{!d.messages.length && <p className="muted center">You matched. Start with a hello.</p>}{d.messages.map((m: any) => <div key={m.id} className={"bub" + (m.mine ? " me" : "")}>{m.body}</div>)}<div ref={end} /></div>
+      <div className="composer"><form onSubmit={send}><input className="in grow" value={text} maxLength={1000} onChange={(e) => setText(e.target.value)} placeholder="Message" aria-label="Message" /><button className="ib" aria-label="Send" disabled={busy}><Icon n="send" /></button></form></div>
+    </>)}</Load></>);
+}
+function PlanSheet({ match, after }: { match: string; after: () => void }) {
+  const { sheet, toast } = useApp(); const [where, setWhere] = useState(""); const [when, setWhen] = useState(""); const [vac, setVac] = useState(false); const [err, setErr] = useState("");
+  return (<><h3>Plan a playdate</h3><Field label="Public place"><input className="in" value={where} maxLength={120} onChange={(e) => setWhere(e.target.value)} placeholder="A park or pet-friendly café" /></Field>
+    <Field label="Date and time"><input className="in" type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} /></Field>
+    <label className="row"><input type="checkbox" checked={vac} onChange={(e) => setVac(e.target.checked)} /> My pet's vaccinations are up to date</label>{err && <p className="err" role="alert">{err}</p>}
+    <button className="btn block" onClick={async () => { if (where.trim().length < 3) return setErr("Name a public place."); if (!when || new Date(when) <= new Date()) return setErr("Choose a date and time in the future."); if (!vac) return setErr("Confirm vaccinations before sending.");
+      try { await rpc("propose_playdate", { p_match: match, p_place: where, p_at: new Date(when).toISOString() }); sheet(null); toast("Plan sent"); after(); } catch (x: any) { setErr(x.message); } }}>Send plan</button>
+    <p className="small muted">Meet in public. Check the place allows pets. Live location is never shared.</p></>);
+}
