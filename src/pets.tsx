@@ -1,14 +1,15 @@
 // Pet form, profile and safety actions.
 import React, { useState } from "react";
 import { rpc, uploadPhoto, removeMedia, mediaUrl } from "./supabase";
-import { Pet, CityInput, place, useApp, useData, useAction, Bar, Load, Empty, Field, Select, Chips, Photo, Icon, go } from "./ui";
+import { Pet, CityInput, place, useApp, useData, useAction, Bar, Load, Empty, Field, Select, Chips, Photo, Icon, go, TrustBadges } from "./ui";
 import { EmojiInput } from "./emoji";
 
 const TRAITS = ["Friendly", "Playful", "Calm", "Curious", "Gentle", "Energetic", "Shy", "Vocal"];
 export const PURPOSES = ["Friendship", "Playdate", "Companionship"];
 
 export function PetForm({ pet, district, onSaved }: { pet?: Pet; district: string; onSaved: (id: string) => void }) {
-  const [f, setF] = useState({ name: pet?.name ?? "", username: pet?.username ?? "", species: pet?.species ?? "Dog", breed: pet?.breed ?? "", birth_date: pet?.birth_date ?? "", sex: pet?.sex ?? "Female", size: pet?.size ?? "Medium", energy: pet?.energy ?? "Medium", district: pet?.district ?? district, bio: pet?.bio ?? "", private: pet?.private ?? false });
+  const [f, setF] = useState({ name: pet?.name ?? "", username: pet?.username ?? "", species: pet?.species ?? "Dog", breed: pet?.breed ?? "", birth_date: pet?.birth_date ?? "", sex: pet?.sex ?? "Female", size: pet?.size ?? "Medium", energy: pet?.energy ?? "Medium", district: pet?.district ?? district, bio: pet?.bio ?? "", private: pet?.private ?? false, temperament: pet?.temperament ?? "Unknown", walk_time: pet?.walk_time ?? "Anytime", vaccinated: pet?.vaccinated ?? false, walk_buddy: pet?.walk_buddy ?? true });
+  const [goodWith, setGoodWith] = useState<string[]>(pet?.good_with ?? []);
   const [traits, setTraits] = useState<string[]>(pet?.traits ?? []); const [purposes, setPurposes] = useState<string[]>(pet?.purposes ?? ["Friendship"]);
   const [file, setFile] = useState<File | null>(null); const [preview, setPreview] = useState(""); const [err, setErr] = useState(""); const [busy, setBusy] = useState(false);
   const set = (k: string) => (e: any) => setF({ ...f, [k]: e.target.value });
@@ -22,7 +23,7 @@ export function PetForm({ pet, district, onSaved }: { pet?: Pet; district: strin
     setBusy(true); let photo: string | null = null;
     try {
       if (file) photo = await uploadPhoto(file);
-      const id = await rpc<string>("save_pet", { p_id: pet?.id ?? null, p_data: { ...f, traits, purposes, photo } });
+      const id = await rpc<string>("save_pet", { p_id: pet?.id ?? null, p_data: { ...f, traits, purposes, good_with: goodWith, photo } });
       if (photo && pet?.photo) await removeMedia([pet.photo]).catch(() => {});
       onSaved(id);
     } catch (x: any) { setErr(x.message); if (photo) removeMedia([photo]).catch(() => {}); } finally { setBusy(false); }
@@ -39,7 +40,12 @@ export function PetForm({ pet, district, onSaved }: { pet?: Pet; district: strin
       <Field label="Size"><Select options={["Small", "Medium", "Large"]} value={f.size} onChange={set("size")} /></Field>
       <Field label="Activity level"><Select options={["Low", "Medium", "High"]} value={f.energy} onChange={set("energy")} /></Field></div>
     <Field label="City / area"><CityInput value={f.district} onChange={set("district")} /></Field>
-    <div><b>Temperament</b><Chips label="Temperament" options={TRAITS} value={traits} onChange={(v) => setTraits(flip(traits, v).slice(0, 6))} /></div>
+    <div><b>Personality</b><Chips label="Personality" options={TRAITS} value={traits} onChange={(v) => setTraits(flip(traits, v).slice(0, 6))} /></div>
+    <div className="two"><Field label="Temperament"><Select options={["Unknown", "Calm", "Friendly", "Shy", "Reactive"]} value={f.temperament} onChange={set("temperament")} /></Field>
+      <Field label="Usual walk time"><Select options={["Anytime", "Morning", "Evening"]} value={f.walk_time} onChange={set("walk_time")} /></Field></div>
+    <div><b>Good with</b><Chips label="Good with" options={["Dogs", "Cats", "Children", "Small pets"]} value={goodWith} onChange={(v) => setGoodWith(flip(goodWith, v))} /></div>
+    <label className="row"><input type="checkbox" checked={f.walk_buddy} onChange={(e) => setF({ ...f, walk_buddy: e.target.checked })} /> Looking for a walk / play buddy</label>
+    <label className="row"><input type="checkbox" checked={f.vaccinated} onChange={(e) => setF({ ...f, vaccinated: e.target.checked })} /> Vaccinations are up to date</label>
     <div><b>Looking for</b><Chips label="Looking for" options={PURPOSES} value={purposes} onChange={(v) => setPurposes(flip(purposes, v))} /></div>
     <div className="f">Short biography<EmojiInput label="Short biography" rows={3} max={160} value={f.bio} set={(bio) => setF((x) => ({ ...x, bio }))} /></div>
     <label className="row"><input type="checkbox" checked={f.private} onChange={(e) => setF({ ...f, private: e.target.checked })} /> Private profile (approve followers before they see posts)</label>
@@ -64,7 +70,7 @@ export function NoteSheet({ target, after }: { target: Pet; after: (match: strin
 }
 export function MatchSheet({ other, matchId }: { other: Pet; matchId: string }) {
   const { pet, sheet } = useApp();
-  return (<div className="match"><div className="pairimg"><Photo path={pet.photo} alt={pet.name} /><Photo path={other.photo} alt={other.name} /></div><h2>It's a match</h2><p>{pet.name} and {other.name} can now be friends. Both parents said yes.</p>
+  return (<div className="match"><div className="pairimg"><Photo path={pet.photo} alt={pet.name} /><Photo path={other.photo} alt={other.name} /></div><h2>It's a match</h2><p>{pet.name} and {other.name} can now be friends. Both parents said yes. Next step: plan a short first walk in a public place.</p>
     <button className="btn soft block" onClick={() => { sheet(null); go("chat/" + matchId); }}>Say hello</button></div>);
 }
 
@@ -81,8 +87,8 @@ export function Profile({ username }: { username?: string }) {
       {own && <div className="chips">{me.pets.map((p) => <button key={p.id} className={"chip" + (p.id === d.id ? " on" : "")} onClick={() => { setPet(p.id); go("profile"); }}>{p.name}</button>)}<a className="chip" href="#/addpet">+ Add pet</a></div>}
       <div className="row"><Photo className="av lg" path={d.photo} alt={d.name} /><div className="stats"><div><b>{d.posts.length}</b>Posts</div><div><b>{d.followers}</b>Followers</div><div><b>{d.following}</b>Following</div></div></div>
       {d.companion && <div className="card pad aibanner"><b>AI companion{d.mine ? "" : ""}</b><span>This is a friendly Koottu character run by software, not a real pet. It posts and chats, but it cannot match or meet.</span></div>}
-      <div><h3>{d.name}{d.companion && <span className="tag">AI companion</span>}</h3><div>{d.breed} · {d.age} years · {d.sex} · {d.size}</div>{d.bio && <p className="muted">{d.bio}</p>}<div className="small muted">{place(d.district)}{d.private && " · Private profile"}</div></div>
-      <div className="chips">{d.traits.map((t: string) => <span className="chip" key={t}>{t}</span>)}<span className="chip mist">{d.energy} energy</span>{d.purposes.map((t: string) => <span className="chip mist" key={t}>{t}</span>)}</div>
+      <div><h3>{d.name}{d.companion && <span className="tag">AI companion</span>} <TrustBadges pet={d} /></h3><div>{d.breed} · {d.age} years · {d.sex} · {d.size}</div>{d.bio && <p className="muted">{d.bio}</p>}<div className="small muted">{place(d.district)} · area only, exact location never shown{d.private && " · Private profile"}</div></div>
+      <div className="chips">{d.traits.map((t: string) => <span className="chip" key={t}>{t}</span>)}<span className="chip mist">{d.energy} energy</span>{d.temperament && d.temperament !== "Unknown" && <span className="chip mist">{d.temperament}</span>}{d.walk_time && <span className="chip mist">Walks: {d.walk_time}</span>}{(d.good_with ?? []).map((t: string) => <span className="chip" key={t}>Good with {t.toLowerCase()}</span>)}{d.purposes.map((t: string) => <span className="chip mist" key={t}>{t}</span>)}</div>
       <div className="row">{own ? <a className="btn soft grow" href={"#/editpet/" + d.id}>Edit profile</a> : <>
         <button className={"btn grow" + (d.follow ? " soft" : "")} disabled={busy} onClick={() => act(async () => { await rpc("follow_pet", { p_pet: pet.id, p_target: d.id }); await q.reload(); })}>{d.follow === "pending" ? "Requested" : d.follow ? "Following" : "Follow"}</button>
         {d.companion ? <a className="btn soft grow" href={"#/companion/" + d.id}>Chat</a> : d.match_id ? <a className="btn soft grow" href={"#/chat/" + d.match_id}>Message</a> : <button className="btn soft grow" disabled={d.interest_sent} onClick={() => sheet(<NoteSheet target={d} after={(m) => { if (m) sheet(<MatchSheet other={d} matchId={m} />); else toast("Interest sent"); q.reload(); }} />)}>{d.interest_sent ? "Interest sent" : "Interested"}</button>}</>}

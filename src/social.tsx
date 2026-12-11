@@ -1,7 +1,7 @@
 // Feed, comments, create post and notifications.
 import React, { useEffect, useRef, useState } from "react";
 import { rpc, uploadPhoto, removeMedia } from "./supabase";
-import { Pet, place, useApp, useData, useAction, Bar, Load, Empty, Field, Chips, Photo, Avatar, Icon, go, ago } from "./ui";
+import { Pet, place, useApp, useData, useAction, Bar, Load, Empty, Field, Chips, Photo, Avatar, Icon, go, ago, Mark } from "./ui";
 import { SafetySheet } from "./pets";
 import { EmojiInput, REACTIONS } from "./emoji";
 
@@ -12,14 +12,49 @@ export function Home() {
   useEffect(() => { setOlder([]); setEnd(false); }, [pet.id]);
   const reload = () => { setOlder([]); setEnd(false); q.reload(); };
   return (<>{viewing && <StoryViewer group={viewing} onClose={() => { setViewing(null); setSkey((k) => k + 1); }} />}
+    <header className="top"><span className="brand">Koottu</span><a className="ib" href="#/notifications" aria-label="Notifications"><Icon n="bell" />{me.unread > 0 && <span className="dot" />}</a><a className="ib" href="#/matches" aria-label="Messages"><Icon n="chat" /></a></header>
+    <TodayHero />
     <StoriesBar key={skey} onView={setViewing} />
     <CompanionsStrip />
-    <header className="top"><span className="brand">Koottu</span><a className="ib" href="#/notifications" aria-label="Notifications"><Icon n="bell" />{me.unread > 0 && <span className="dot" />}</a><a className="ib" href="#/matches" aria-label="Messages"><Icon n="chat" /></a></header>
-    <Load q={q}>{(first: any[]) => { const posts = [...first, ...older.filter((o) => !first.some((f) => f.id === o.id))]; return !posts.length ? <Empty title="Your feed is quiet" text="Follow pets or share your first photo."><div className="chips"><a className="btn" href="#/discover">Discover pets</a><a className="btn soft" href="#/create">Share a photo</a></div></Empty> : (<>
+    <h3 className="sec-t">Moments from pets you follow</h3>
+    <p className="small muted feed-note">Proof, not noise — real pets, real parents, near {place(pet.district)}.</p>
+    <Load q={q}>{(first: any[]) => { const posts = [...first, ...older.filter((o) => !first.some((f) => f.id === o.id))]; return !posts.length ? <Empty title="Your feed is quiet" text="Follow pets near you, or share your first photo. Your area only is shown — never your exact location."><div className="chips"><a className="btn" href="#/discover">Discover pets</a><a className="btn soft" href="#/create">Share a photo</a></div></Empty> : (<>
       {posts.map((p) => <PostCard key={p.id} post={p} onGone={reload} onChange={(n) => setOlder((o) => o.map((x) => (x.id === n.id ? n : x)))} />)}
       {first.length === 10 && !end && <button className="btn soft block" disabled={busy} onClick={() => act(async () => { const more = await rpc("feed", { p_pet: pet.id, p_before: posts[posts.length - 1].created_at }); setOlder([...older, ...more]); if (more.length < 10) setEnd(true); })}>Load older posts</button>}
     </>); }}</Load></>);
 }
+/** The wedge, first: find a safe walk / play buddy near you this week. */
+function TodayHero() {
+  const { pet } = useApp(); const [act, busy] = useAction();
+  const q = useData(() => rpc("today_status", { p_pet: pet.id }).catch(() => null), [pet.id]);
+  const t = q.data;
+  const when = pet.walk_time && pet.walk_time !== "Anytime" ? ` ${pet.walk_time.toLowerCase()}s` : "";
+  return (<section className="today" aria-label="Today">
+    <div className="today-trail" aria-hidden="true" />
+    <div className="today-in">
+      <div className="grow">
+        <span className="today-kicker"><Mark color="#F4A582" size={18} /> Today with {pet.name}</span>
+        <h2>Find a safe walk buddy near {place(pet.district)} this week</h2>
+        <p>Matched by energy, size, temperament and walk time{when} — area only, never your exact location.</p>
+        <div className="chips">
+          <a className="btn coral" href="#/discover">Find a walk buddy</a>
+          <a className="btn ghost light" href="#/matches">My plans</a>
+        </div>
+        {t && <div className="walkrow">
+          <span className="streak" aria-label={`${t.streak} day walk streak`}>{"●".repeat(Math.min(t.streak, 7)) || "○"} {t.streak > 0 ? `${t.streak}-day streak` : "Start a streak"}</span>
+          <span className="small">{t.week_walks} walk{t.week_walks === 1 ? "" : "s"} this week</span>
+          {t.today_done
+            ? <span className="small done">✓ Walk logged today ({t.today_minutes} min)</span>
+            : <button className="btn sm light" disabled={busy} onClick={() => act(async () => { await rpc("log_walk", { p_pet: pet.id, p_minutes: 30 }); await q.reload(); })}>Log today's walk</button>}
+        </div>}
+        {t?.next_plan && <a className="nextplan" href="#/matches"><Icon n="pin" /> Next {t.next_plan.kind}: {t.next_plan.place} · {new Date(t.next_plan.starts_at).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })} ({t.next_plan.status})</a>}
+        {!t?.next_plan && <p className="small today-week">This week: one walk with a new buddy beats ten likes.</p>}
+      </div>
+      <div className="today-photo"><Photo path={pet.photo} alt={pet.name} /></div>
+    </div>
+  </section>);
+}
+
 function PostCard({ post, onGone, onChange }: { post: any; onGone: () => void; onChange: (p: any) => void }) {
   const { pet, sheet, toast } = useApp(); const [p, setP] = useState(post); const [act, busy] = useAction();
   const [heart, setHeart] = useState(0); const lastTap = useRef(0);

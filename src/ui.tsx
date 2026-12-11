@@ -1,7 +1,31 @@
 import React, { createContext, useContext, useEffect, useRef, useState, useCallback } from "react";
 import { mediaUrl } from "./supabase";
 
-export type Pet = { id: string; username: string; name: string; species: string; breed: string; age: number; birth_date: string; sex: string; size: string; energy: string; traits: string[]; purposes: string[]; bio: string; district: string; photo: string | null; private: boolean; mine: boolean; companion?: boolean };
+export type Pet = { id: string; username: string; name: string; species: string; breed: string; age: number; birth_date: string; sex: string; size: string; energy: string; traits: string[]; purposes: string[]; bio: string; district: string; photo: string | null; private: boolean; mine: boolean; companion?: boolean;
+  temperament?: string; good_with?: string[]; walk_time?: string; vaccinated?: boolean; walk_buddy?: boolean; parent_verified?: boolean };
+/** Honest compatibility: every reason is a fact a parent entered. No fake percentages. */
+export function compatReasons(me: Pet, p: Pet): string[] {
+  const r: string[] = [];
+  if (p.district && me.district && p.district.toLowerCase() === me.district.toLowerCase()) r.push("Same area: " + place(p.district));
+  if (p.energy === me.energy) r.push(`Both ${p.energy.toLowerCase()} energy`);
+  if (p.size === me.size) r.push(`Similar size (${p.size.toLowerCase()})`);
+  if (p.walk_time && me.walk_time && (p.walk_time === me.walk_time || p.walk_time === "Anytime" || me.walk_time === "Anytime"))
+    r.push(p.walk_time === "Anytime" || me.walk_time === "Anytime" ? "Flexible walk time" : `Both walk in the ${p.walk_time.toLowerCase()}`);
+  if (p.temperament && me.temperament && p.temperament !== "Unknown" && me.temperament !== "Unknown" && !(p.temperament === "Reactive" && me.temperament === "Reactive"))
+    r.push(`${p.temperament} temperament`);
+  if (p.purposes?.some((x) => me.purposes?.includes(x))) r.push("Looking for the same thing");
+  if (p.vaccinated) r.push("Vaccinations up to date");
+  if (p.parent_verified) r.push("Verified parent");
+  return r;
+}
+export function TrustBadges({ pet }: { pet: Pet }) {
+  if (pet.companion) return null;
+  const b: string[] = [];
+  if (pet.parent_verified) b.push("✓ Verified parent");
+  if (pet.vaccinated) b.push("✓ Vaccinated");
+  if (!b.length) return null;
+  return <span className="trust">{b.map((x) => <span className="tbadge" key={x}>{x}</span>)}</span>;
+}
 export type Me = { parent: { name: string; district: string; bio: string; suspended: boolean } | null; pets: Pet[]; staff: boolean; unread: number };
 // Location is global and free-text: these are only typing suggestions, never a limit.
 export const CITIES = ["Kochi", "Thiruvananthapuram", "Kollam", "Pathanamthitta", "Alappuzha", "Kottayam", "Idukki", "Thrissur", "Palakkad", "Malappuram", "Kozhikode", "Wayanad", "Kannur", "Kasaragod", "Bengaluru", "Chennai", "Hyderabad", "Mumbai", "Pune", "Delhi", "Kolkata", "Dubai", "Abu Dhabi", "Doha", "Singapore", "London", "New York", "Toronto", "Sydney"];
@@ -46,7 +70,7 @@ const P: Record<string, string> = {
   heart: "M12 20S4 15 4 9.500a4.300 4.300 0 0 1 8-2.200 4.300 4.300 0 0 1 8 2.200C20 15 12 20 12 20z", user: "M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM4 20c1-4 4-6 8-6s7 2 8 6", bell: "M6 16V11a6 6 0 0 1 12 0v5l2 2H4zm4 4h4",
   chat: "M12 4c5 0 8 3 8 7.500S17 19 12 19c-1 0-2-.1-3-.4L4 20l1.500-4C4.500 14.500 4 13 4 11.500 4 7 7 4 12 4z", send: "M21 4 3 11l7 3 3 7zM10 14l11-10", x: "M6 6l12 12M18 6 6 18", back: "M15 5l-7 7 7 7",
   more: "M5 12h.01M12 12h.01M19 12h.01", note: "M4 20h4L19 9l-4-4L4 16zM13 7l4 4", filter: "M4 6h16M7 12h10M10 18h4", check: "M5 12l5 5 9-10", undo: "M9 7 4 12l5 5M4 12h10a6 6 0 0 1 6 6",
-  cal: "M4 6h16v14H4zm0 5h16M8 3v5m8-5v5", menu: "M4 7h16M4 12h16M4 17h16", right: "M9 5l7 7-7 7", lock: "M6 11h12v9H6zm2 0V8a4 4 0 0 1 8 0v3", shield: "M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z",
+  cal: "M4 6h16v14H4zm0 5h16M8 3v5m8-5v5", pin: "M12 21s-7-6-7-11a7 7 0 0 1 14 0c0 5-7 11-7 11zm0-8.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z", trail: "M4 19c4-1 3-5 7-6s4-5 9-6", menu: "M4 7h16M4 12h16M4 17h16", right: "M9 5l7 7-7 7", lock: "M6 11h12v9H6zm2 0V8a4 4 0 0 1 8 0v3", shield: "M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z",
 };
 export const Icon = ({ n, fill }: { n: string; fill?: boolean }) => <svg className={"i" + (fill ? " fill" : "")} viewBox="0 0 24 24" aria-hidden="true"><path d={P[n]} /></svg>;
 export const Mark = ({ color = "currentColor", size }: { color?: string; size?: number }) => (

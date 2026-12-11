@@ -230,3 +230,45 @@ def test_ai_companions_are_labelled_bounded_and_welcoming():
     c = U("c")
     notes = c.ok("get_notifications")
     assert any(n["kind"] == "welcome" and n["pet"]["id"] == comp for n in notes)
+
+
+def test_relevance_fields_walk_log_and_verified_badge():
+    a, b, mod = U("a", district="Kochi"), U("b", district="kochi"), U("mod", pet=False)
+    # compatibility fields round-trip through save_pet / k_pet
+    a.ok("save_pet", p_id=a.pet, p_data=dict(username=a.uname, name="apet", species="Dog", birth_date="2023-01-01",
+        sex="Female", size="Large", energy="High", purposes=["Playdate"], district="Kochi",
+        temperament="Friendly", good_with=["Dogs", "Children"], walk_time="Morning", vaccinated=True, walk_buddy=True))
+    found = b.ok("discover", p_pet=b.pet, p_filters={"walk_time": "Morning", "vaccinated": True})
+    assert [x["id"] for x in found] == [a.pet]
+    assert found[0]["temperament"] == "Friendly" and found[0]["vaccinated"] is True
+    assert found[0]["parent_verified"] is False
+    # users cannot self-verify; only staff can set the badge
+    a.no("mod_verify_parent", p_pet=a.pet)
+    sql("insert into staff values($1)", mod.id)
+    mod.ok("mod_verify_parent", p_pet=a.pet)
+    assert b.ok("discover", p_pet=b.pet)[0]["parent_verified"] is True
+    # walk log: own pet only, streak + today status
+    assert a.ok("today_status", p_pet=a.pet)["today_done"] is False
+    st = a.ok("log_walk", p_pet=a.pet, p_minutes=30)
+    assert st["today_done"] is True and st["streak"] == 1 and st["week_walks"] == 1
+    b.no("log_walk", p_pet=a.pet, p_minutes=30)
+    a.no("log_walk", p_pet=a.pet, p_minutes=0)
+    # walk_logs table is closed to clients like every other table
+    assert sql("select has_table_privilege('authenticated','public.walk_logs','select')")[0][0] == "f"
+
+def test_walk_plan_ticket_and_safety_checkin():
+    a, b, c = U("a"), U("b"), U("c"); m = match(a, b)
+    when = (dt.datetime.now(dt.timezone.utc) + dt.timedelta(days=1)).isoformat()
+    a.no("propose_plan", p_match=m, p_place="Subhash Park", p_at=when, p_kind="party", p_note="")
+    a.ok("propose_plan", p_match=m, p_place="Subhash Park", p_at=when, p_kind="walk", p_note="Short first walk")
+    plan = b.ok("chat", p_match=m)["playdates"][0]
+    assert plan["kind"] == "walk" and plan["note"] == "Short first walk" and plan["checkin_at"] is None
+    # check-in only after the other parent confirms; outsiders cannot touch it
+    a.no("checkin_plan", p_id=plan["id"])
+    c.no("checkin_plan", p_id=plan["id"])
+    b.ok("answer_playdate", p_id=plan["id"], p_confirm=True)
+    a.ok("checkin_plan", p_id=plan["id"])
+    assert b.ok("chat", p_match=m)["playdates"][0]["checkin_at"] is not None
+    # today_status surfaces the next plan
+    nxt = a.ok("today_status", p_pet=a.pet)["next_plan"]
+    assert nxt["kind"] == "walk" and nxt["status"] == "confirmed"

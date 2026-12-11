@@ -86,3 +86,17 @@ Three well-understood human loops meet in one product:
   headers show the pet's place under the name (the Instagram grammar).
   Press and image-fade micro-interactions added across buttons, tabs
   and cards.
+
+## Relevance Pass (Dec 2026) — the wedge and the signature UI
+- **Wedge:** "Find a safe walk / play buddy near you this week." Home leads
+  with the Today hero and one primary action; the feed below is proof/trust.
+- **Signature pieces:** walk-trail Today hero with arch-framed pet photo,
+  playdate **ticket card** (perforated stub, both pets, public place,
+  safety check-in), honest compatibility chips (facts only, never an
+  invented match percentage), floating pill bottom nav on phones.
+- **Trust is visible:** verified-parent badge is staff-set only, vaccination
+  status is shown, location is area-only everywhere, plans default to public
+  places. AI companions stay labelled and below the hero.
+- **Habit loop:** daily walk log + streak, weekly playdate prompt, next plan
+  on Home. No fake notifications; push is deferred until hosting exists.
+- **Metric:** completed walks/playdates per week. Likes are vanity.

@@ -184,3 +184,72 @@ button:disabled{opacity:.5;cursor:default}
 .ctile{display:flex;align-items:center;gap:8px;background:var(--surface);border:1px solid var(--line);border-radius:99px;padding:5px 12px 5px 5px;white-space:nowrap;font-weight:600}
 .ctile .av{width:34px;height:34px}
 .aibanner{background:#F3F6E6;border-color:var(--mist);align-items:flex-start}
+
+/* ===== Relevance Pass: Koottu's own visual language =====
+   Signature pieces: walk-trail Today hero, playdate ticket card,
+   honest compatibility chips, floating pill nav. Familiar gestures stay. */
+.today{position:relative;overflow:hidden;border-radius:28px;margin:6px 0 14px;color:#F3F6E6;
+  background:radial-gradient(circle at 88% -10%,rgba(244,165,130,.55),transparent 42%),
+             radial-gradient(circle at -10% 110%,rgba(95,131,64,.8),transparent 55%),
+             linear-gradient(135deg,var(--forest-2),var(--forest) 58%,#1E5B2A);
+  box-shadow:0 14px 34px rgba(20,57,28,.28)}
+.today h2{color:#fff;font-size:clamp(21px,5.6vw,28px);max-width:15em;margin:6px 0 8px}
+.today p{color:#DCE9C4;max-width:34em}
+.today-in{position:relative;display:flex;gap:14px;align-items:center;padding:20px 18px}
+.today-kicker{display:inline-flex;align-items:center;gap:7px;font-weight:700;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--coral)}
+.today-trail{position:absolute;left:-30px;right:-30px;bottom:26px;height:70px;pointer-events:none;opacity:.5;
+  background:radial-gradient(circle,rgba(251,247,236,.9) 3.2px,transparent 3.8px) 0 0/26px 26px;
+  -webkit-mask-image:linear-gradient(100deg,transparent,#000 25%,#000 75%,transparent);
+          mask-image:linear-gradient(100deg,transparent,#000 25%,#000 75%,transparent);
+  transform:rotate(-4deg)}
+.today-photo{flex:none;width:104px;height:132px;border-radius:52px 52px 18px 18px;overflow:hidden;border:3px solid rgba(251,247,236,.85);box-shadow:0 10px 24px rgba(0,0,0,.3)}
+.today-photo img,.today-photo .ph{width:100%;height:100%;object-fit:cover;display:grid;place-items:center}
+.today .chips{margin-top:14px}
+.btn.coral{background:var(--coral);color:var(--forest-2)}
+.btn.ghost.light{border-color:rgba(251,247,236,.55);color:#fff}
+.btn.light{background:#F0EBDB;color:var(--forest)}
+.walkrow{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:14px;color:#EAF1DD}
+.streak{font-weight:700;letter-spacing:.14em;color:var(--coral)}
+.walkrow .done,.done{color:var(--sage);font-weight:700}
+.today .done{color:#BFE3A8}
+.nextplan{display:flex;align-items:center;gap:8px;margin-top:12px;font-weight:600;color:#fff}
+.nextplan svg{width:18px;height:18px}
+.today-week{margin-top:12px;color:#CBDABB}
+.feed-note{margin:-4px 2px 12px}
+
+/* playdate ticket: perforated stub, like a paper ticket for the walk */
+.ticket{display:flex;background:var(--surface);border:1.5px solid var(--mist);border-radius:20px;overflow:hidden;box-shadow:var(--shadow);margin-bottom:12px}
+.ticket-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:5px;padding:16px}
+.ticket-main b{font-family:var(--f-d);font-size:17px;color:var(--forest)}
+.ticket-kicker{font-size:11px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--clay)}
+.ticket-stub{flex:none;width:128px;display:flex;flex-direction:column;justify-content:center;gap:8px;padding:14px 12px;
+  background:linear-gradient(var(--mist),#EFF5DF);border-left:2px dashed var(--sage);position:relative}
+.ticket-stub:before,.ticket-stub:after{content:"";position:absolute;left:-9px;width:16px;height:16px;border-radius:50%;background:var(--ivory);border:1.5px solid var(--mist)}
+.ticket-stub:before{top:-9px}.ticket-stub:after{bottom:-9px}
+.plan-cta{margin-bottom:12px;border-radius:18px}
+
+/* trust + compatibility */
+.trust{display:inline-flex;flex-wrap:wrap;gap:6px;vertical-align:middle}
+.tbadge{display:inline-flex;align-items:center;min-height:24px;padding:0 9px;border-radius:99px;background:var(--mist);color:var(--forest);font-size:11px;font-weight:700}
+.compat h4{margin-bottom:8px}
+.compat .chips{margin-bottom:8px}
+.petcard.buddy{border-radius:30px 30px 22px 22px}
+.petcard.buddy .meta{inset:auto 12px 12px;border-radius:18px;box-shadow:0 8px 22px rgba(20,30,10,.16)}
+
+/* floating pill bottom nav (phone) */
+@media(max-width:1023px){
+  .tabs{left:12px;right:12px;bottom:calc(10px + env(safe-area-inset-bottom,0px));border:1px solid var(--line);
+    border-radius:26px;box-shadow:0 14px 34px rgba(40,50,25,.20);padding:6px}
+  .tabs a{min-width:0;flex:1}
+  .app{padding-bottom:104px}
+  .composer{bottom:calc(92px + env(safe-area-inset-bottom,0px))}
+  .toast{bottom:calc(104px + env(safe-area-inset-bottom,0px))}
+}
+@media(max-width:380px){
+  .today-photo{width:78px;height:104px}
+  .today-in{padding:16px 14px}
+  .ticket-stub{width:108px}
+}
+.today .btn.ghost.light{background:rgba(251,247,236,.16);color:#fff}
+.today .btn{white-space:normal;text-align:center}
+.today-in .grow{min-width:0}

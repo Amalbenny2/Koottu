@@ -1,13 +1,13 @@
 // Discover, matches, requests and chat.
 import React, { useEffect, useRef, useState } from "react";
 import { rpc } from "./supabase";
-import { Pet, place, useApp, useData, useAction, Bar, Load, Empty, Field, Select, Chips, Photo, Avatar, Icon, go, ago } from "./ui";
+import { Pet, place, useApp, useData, useAction, Bar, Load, Empty, Field, Select, Chips, Photo, Avatar, Icon, go, ago, compatReasons, TrustBadges } from "./ui";
 import { PURPOSES, SafetySheet, NoteSheet, MatchSheet } from "./pets";
 import { EmojiInput, onlyEmoji } from "./emoji";
 
 type Filters = Record<string, string>;
 const readF = (): Filters => { try { return JSON.parse(localStorage.getItem("koottu.filters") || "{}"); } catch { return {}; } };
-const FILTERS: [string, string, string[]][] = [["purpose", "Looking for", PURPOSES], ["species", "Species", ["Dog", "Cat", "Bird", "Rabbit", "Other"]], ["district", "City / area", []], ["size", "Size", ["Small", "Medium", "Large"]], ["sex", "Sex", ["Female", "Male"]], ["energy", "Activity level", ["Low", "Medium", "High"]]];
+const FILTERS: [string, string, string[]][] = [["purpose", "Looking for", PURPOSES], ["species", "Species", ["Dog", "Cat", "Bird", "Rabbit", "Other"]], ["district", "City / area", []], ["size", "Size", ["Small", "Medium", "Large"]], ["sex", "Sex", ["Female", "Male"]], ["energy", "Activity level", ["Low", "Medium", "High"]], ["walk_time", "Walk time", ["Morning", "Evening"]]];
 
 export function Discover() {
   const { pet, sheet, toast } = useApp(); const [filters, setFilters] = useState<Filters>(readF); const [text, setText] = useState(filters.q ?? "");
@@ -16,20 +16,20 @@ export function Discover() {
   const apply = (f: Filters) => { setFilters(f); try { localStorage.setItem("koottu.filters", JSON.stringify(f)); } catch { /* ignore */ } };
   const count = Object.keys(filters).filter((k) => k !== "q").length;
   const openFilters = () => sheet(<FilterSheet value={filters} onApply={(f) => { apply(f); sheet(null); }} />);
-  const why = (p: Pet) => [p.district.toLowerCase() === pet.district.toLowerCase() && "Same area", p.energy === pet.energy && `Both have ${p.energy.toLowerCase()} energy`, p.purposes.some((x) => pet.purposes.includes(x)) && "Looking for the same thing", p.species === pet.species && "Same species"].filter(Boolean) as string[];
+  const why = (p: Pet) => compatReasons(pet, p);
   const matched = (p: Pet, m: string | null) => { if (m) sheet(<MatchSheet other={p} matchId={m} />); else toast(`Interest sent to ${p.name}'s parent`); setLast(null); q.reload(); };
-  return (<><Bar title="Discover" right={<button className="ib" aria-label="Filters" onClick={openFilters}><Icon n="filter" />{count > 0 && <span className="dot" />}</button>} />
+  return (<><Bar title="Walk buddies" right={<button className="ib" aria-label="Filters" onClick={openFilters}><Icon n="filter" />{count > 0 && <span className="dot" />}</button>} />
     <div className="col"><form className="row" onSubmit={(e) => { e.preventDefault(); const f = { ...filters }; if (text.trim()) f.q = text.trim(); else delete f.q; apply(f); }}>
       <input className="in grow" value={text} onChange={(e) => setText(e.target.value)} placeholder="Search name or breed" aria-label="Search pets" /><button className="ib" aria-label="Search"><Icon n="search" /></button></form>
-      <div className="small muted">Matching for <b>{pet.name}</b>{count ? ` · ${count} filter${count > 1 ? "s" : ""} on` : ""}</div>
+      <div className="small muted">Safe walk / play buddies for <b>{pet.name}</b> near {place(pet.district)} (area only){count ? ` · ${count} filter${count > 1 ? "s" : ""} on` : ""}</div>
       <Load q={q}>{(list: Pet[]) => { const p = list[0]; return !p ? (<Empty title="No pets to show" text="Try fewer filters, or check back as more parents join."><div className="chips">{(count > 0 || filters.q) && <button className="btn" onClick={() => { setText(""); apply({}); }}>Clear filters</button>}{last && <button className="btn soft" onClick={() => act(async () => { await rpc("undo_pass", { p_pet: pet.id, p_target: last.id }); setLast(null); await q.reload(); })}>Undo last pass</button>}</div></Empty>) : (<>
-        <a className="petcard big" href={"#/pet/" + p.username}><Photo path={p.photo} alt={`${p.name}, ${p.breed}`} /><div className="meta"><h3>{p.name}, {p.age}</h3><div className="muted">{p.sex} · {p.breed} · {place(p.district)}</div><div className="chips">{p.purposes.map((x) => <span className="chip mist" key={x}>{x}</span>)}</div></div></a>
+        <a className="petcard big buddy" href={"#/pet/" + p.username}><Photo path={p.photo} alt={`${p.name}, ${p.breed}`} /><div className="meta"><h3>{p.name}, {p.age} <TrustBadges pet={p} /></h3><div className="muted">{p.sex} · {p.breed} · {place(p.district)} · area only</div><div className="chips">{[p.temperament && p.temperament !== "Unknown" ? p.temperament : null, p.walk_time ? `Walks: ${p.walk_time}` : null, `${p.energy} energy`, p.size].filter(Boolean).map((x) => <span className="chip mist" key={String(x)}>{x}</span>)}{p.purposes.map((x) => <span className="chip" key={x}>{x}</span>)}</div></div></a>
         <div className="choices">
           <button disabled={busy} onClick={() => act(async () => { await rpc("pass_pet", { p_pet: pet.id, p_target: p.id }); setLast(p); await q.reload(); })}><i><Icon n="x" /></i>Pass</button>
           <button onClick={() => sheet(<NoteSheet target={p} after={(m) => matched(p, m)} />)}><i><Icon n="note" /></i>Add note</button>
           <button className="like" disabled={busy} onClick={() => act(async () => { const r = await rpc("express_interest", { p_pet: pet.id, p_target: p.id }); matched(p, r.match_id); })}><i><Icon n="heart" fill /></i>Interested</button></div>
         {last && <button className="btn ghost sm" onClick={() => act(async () => { await rpc("undo_pass", { p_pet: pet.id, p_target: last.id }); setLast(null); await q.reload(); })}><Icon n="undo" /> Undo pass on {last.name}</button>}
-        {why(p).length > 0 && <div className="card pad"><h4>Why you see {p.name}</h4>{why(p).map((t) => <div className="row" key={t}><Icon n="check" /><span>{t}</span></div>)}<span className="small muted">Shared details only. Not a health assessment.</span></div>}
+        {why(p).length > 0 && <div className="card pad compat"><h4>Why {p.name} fits {pet.name}</h4><div className="chips">{why(p).map((t) => <span className="chip mist" key={t}>✓ {t}</span>)}</div><span className="small muted">Every reason is a fact a parent entered — no invented match percentage. Meet in a public place first.</span></div>}
       </>); }}</Load></div></>);
 }
 function FilterSheet({ value, onApply }: { value: Filters; onApply: (f: Filters) => void }) {
@@ -46,7 +46,7 @@ export function Matches() {
   return (<><Bar title="Matches" /><div className="col"><Load q={q}>{(d) => (<>
     <div className="seg">{["Matches", "Requests", "Sent"].map((t) => <button key={t} className={tab === t ? "on" : ""} onClick={() => setTab(t)}>{t}{t === "Requests" && d.incoming.length ? ` (${d.incoming.length})` : ""}</button>)}</div>
     {tab === "Matches" && (d.matches.length ? <div className="card list">{d.matches.map((m: any) => <a className={"li" + (m.unread ? " unread" : "")} key={m.match_id} href={"#/chat/" + m.match_id}><Avatar pet={m.pet} /><div className="grow"><b>{m.pet.name} & {pet.name}</b><div className="small muted clip">{m.last ?? "It's a match. Say hello."}</div></div><span className="small muted">{m.unread ? `${m.unread} new` : ago(m.at)}</span></a>)}</div>
-      : <Empty title="No matches yet" text="When both parents show interest, you will see it here."><a className="btn" href="#/discover">Discover pets</a></Empty>)}
+      : <Empty title="No matches yet" text="When both parents show interest, you will see it here."><a className="btn" href="#/discover">Find a walk buddy</a></Empty>)}
     {tab === "Requests" && (d.incoming.length ? d.incoming.map((r: any) => <div className="card pad" key={r.pet.id}><a className="row" href={"#/pet/" + r.pet.username}><Avatar pet={r.pet} /><div className="grow"><b>{r.pet.name}'s parent is interested</b><div className="small muted">{r.pet.breed} · {place(r.pet.district)}</div></div></a>{r.note && <p className="note">“{r.note}”</p>}
       <div className="row"><button className="btn soft grow" disabled={busy} onClick={() => act(async () => { await rpc("respond_interest", { p_pet: pet.id, p_from: r.pet.id, p_accept: false }); toast("Declined privately"); await q.reload(); })}>Decline</button>
         <button className="btn grow" disabled={busy} onClick={() => act(async () => { const x = await rpc("respond_interest", { p_pet: pet.id, p_from: r.pet.id, p_accept: true }); sheet(<MatchSheet other={r.pet} matchId={x.match_id} />); await q.reload(); })}>Accept</button></div><span className="small muted">They are not told if you decline.</span></div>)
@@ -56,7 +56,7 @@ export function Matches() {
 }
 
 export function Chat({ id }: { id: string }) {
-  const { sheet } = useApp(); const [text, setText] = useState(""); const [act, busy] = useAction();
+  const { sheet, pet: myPet } = useApp(); const [text, setText] = useState(""); const [act, busy] = useAction();
   // Polls while open. Supabase Realtime can replace this later.
   const q = useData(() => rpc("chat", { p_match: id }), [id], 3000);
   const end = useRef<HTMLDivElement>(null); const n = q.data?.messages.length;
@@ -66,21 +66,37 @@ export function Chat({ id }: { id: string }) {
   if (q.error && (!q.data || !q.error.includes("offline"))) return (<><Bar title="Chat" back="matches" /><Empty title="Chat unavailable" text={q.error}><a className="btn" href="#/matches">Go to matches</a></Empty></>);
   return (<><Bar title={other ? <a href={"#/pet/" + other.username}>{other.name}'s parent</a> : "Chat"} back="matches" right={other && <button className="ib" aria-label="Chat safety options" onClick={() => sheet(<SafetySheet pet={other} matchId={id} after={() => go("matches")} />)}><Icon n="more" /></button>} />
     <Load q={q}>{(d) => (<>
-      <button className="btn soft block" onClick={() => sheet(<PlanSheet match={id} after={q.reload} />)}><Icon n="cal" /> Plan a playdate</button>
-      {d.playdates.map((p: any) => <div className="card pad plan" key={p.id}><b>{p.status === "confirmed" ? "Playdate confirmed" : "Playdate proposed"}</b><span>{p.place} · {new Date(p.starts_at).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}</span>
-        <div className="row">{p.status === "proposed" && !p.mine && <button className="btn sm" onClick={() => act(async () => { await rpc("answer_playdate", { p_id: p.id, p_confirm: true }); await q.reload(); })}>Confirm</button>}{p.status === "proposed" && p.mine && <span className="small muted grow">Waiting for them to confirm</span>}<button className="btn soft sm" onClick={() => act(async () => { await rpc("answer_playdate", { p_id: p.id, p_confirm: false }); await q.reload(); })}>Cancel plan</button></div></div>)}
+      <button className="btn block plan-cta" onClick={() => sheet(<PlanSheet match={id} after={q.reload} />)}><Icon n="cal" /> Plan a walk or playdate</button>
+      {d.playdates.map((p: any) => { const kind = p.kind === "walk" ? "Walk" : "Playdate"; return (<div className="ticket" key={p.id}>
+        <div className="ticket-main"><span className="ticket-kicker">{kind} · {p.status === "confirmed" ? `${kind} confirmed` : `${kind} proposed`}</span>
+          <b>{myPet.name} & {d.other?.name}</b>
+          <span className="row"><Icon n="pin" /> {p.place} (public place)</span>
+          <span>{new Date(p.starts_at).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}</span>
+          {p.note && <span className="small muted">{p.note}</span>}
+          <span className="small muted">Safety: meet in public, leashes on first, area-only location. {p.checkin_at ? "✓ Checked in" : "Check in when you arrive."}</span></div>
+        <div className="ticket-stub">
+          {p.status === "proposed" && !p.mine && <button className="btn sm" onClick={() => act(async () => { await rpc("answer_playdate", { p_id: p.id, p_confirm: true }); await q.reload(); })}>Confirm</button>}
+          {p.status === "proposed" && p.mine && <span className="small muted">Waiting for them to confirm</span>}
+          {p.status === "confirmed" && !p.checkin_at && <button className="btn sm" onClick={() => act(async () => { await rpc("checkin_plan", { p_id: p.id }); await q.reload(); })}>Check in</button>}
+          {p.checkin_at && <span className="small done">✓ Checked in</span>}
+          <button className="btn soft sm" onClick={() => act(async () => { await rpc("answer_playdate", { p_id: p.id, p_confirm: false }); await q.reload(); })}>Cancel plan</button>
+        </div></div>); })}
       <div className="chatlog" aria-live="polite">{!d.messages.length && <p className="muted center">You matched. Start with a hello.</p>}{d.messages.map((m: any) => <div key={m.id} className={"bub" + (m.mine ? " me" : "") + (onlyEmoji(m.body) ? " big" : "")}>{m.body}</div>)}<div ref={end} /></div>
       <div className="composer"><form onSubmit={send}><EmojiInput up label="Message" placeholder="Message" max={1000} value={text} set={setText} /><button className="ib" aria-label="Send" disabled={busy}><Icon n="send" /></button></form></div>
     </>)}</Load></>);
 }
 function PlanSheet({ match, after }: { match: string; after: () => void }) {
-  const { sheet, toast } = useApp(); const [where, setWhere] = useState(""); const [when, setWhen] = useState(""); const [vac, setVac] = useState(false); const [err, setErr] = useState("");
-  return (<><h3>Plan a playdate</h3><Field label="Public place"><input className="in" value={where} maxLength={120} onChange={(e) => setWhere(e.target.value)} placeholder="A park or pet-friendly café" /></Field>
+  const { sheet, toast, pet } = useApp(); const [kind, setKind] = useState("Walk"); const [where, setWhere] = useState(""); const [when, setWhen] = useState(""); const [note, setNote] = useState(""); const [vac, setVac] = useState(!!pet.vaccinated); const [err, setErr] = useState("");
+  return (<><h3>Plan a walk or playdate</h3>
+    <div><b>Plan type</b><Chips label="Plan type" options={["Walk", "Playdate"]} value={kind} onChange={setKind} /></div>
+    <Field label="Public place"><input className="in" value={where} maxLength={120} onChange={(e) => setWhere(e.target.value)} placeholder="A park or pet-friendly café" /></Field>
+    <div className="chips">{["Public park", "Pet-friendly café", "Beach promenade"].map((s) => <button type="button" className="chip" key={s} onClick={() => setWhere(s)}>{s}</button>)}</div>
     <Field label="Date and time"><input className="in" type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} /></Field>
+    <Field label="Note (optional)"><input className="in" value={note} maxLength={200} onChange={(e) => setNote(e.target.value)} placeholder="Short first walk, leashes on" /></Field>
     <label className="row"><input type="checkbox" checked={vac} onChange={(e) => setVac(e.target.checked)} /> My pet's vaccinations are up to date</label>{err && <p className="err" role="alert">{err}</p>}
     <button className="btn block" onClick={async () => { if (where.trim().length < 3) return setErr("Name a public place."); if (!when || new Date(when) <= new Date()) return setErr("Choose a date and time in the future."); if (!vac) return setErr("Confirm vaccinations before sending.");
-      try { await rpc("propose_playdate", { p_match: match, p_place: where, p_at: new Date(when).toISOString() }); sheet(null); toast("Plan sent"); after(); } catch (x: any) { setErr(x.message); } }}>Send plan</button>
-    <p className="small muted">Meet in public. Check the place allows pets. Live location is never shared.</p></>);
+      try { await rpc("propose_plan", { p_match: match, p_place: where, p_at: new Date(when).toISOString(), p_kind: kind.toLowerCase(), p_note: note }); sheet(null); toast("Plan sent"); after(); } catch (x: any) { setErr(x.message); } }}>Send plan</button>
+    <p className="small muted">Meet in public. Check the place allows pets. Exact and live location are never shared — area only.</p></>);
 }
 
 export function CompanionChat({ id }: { id: string }) {

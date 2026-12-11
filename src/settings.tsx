@@ -32,7 +32,7 @@ export function Moderation() {
   const run = (r: any, action: string) => act(async () => { await rpc("mod_act", { p_report: r.id, p_action: action, p_note: notes[r.id] ?? "" }); toast("Done"); await q.reload(); });
   return (<><Bar title="Moderation" back="settings" /><div className="col"><Load q={q}>{(list: any[]) => !list.length ? <Empty title="Queue is clear" /> : <>{list.map((r) => <div className="card pad" key={r.id}><b>{r.pet} (@{r.username})</b><span className={r.reason === "Animal welfare concern" ? "err" : "muted"}>{r.reason}</span>{r.bio && <p>Bio: {r.bio}</p>}{r.caption && <p>Post caption: {r.caption}</p>}
     <Field label="Reason for your decision"><input className="in" value={notes[r.id] ?? ""} onChange={(e) => setNotes({ ...notes, [r.id]: e.target.value })} /></Field>
-    <div className="chips"><button className="btn soft sm" disabled={busy} onClick={() => run(r, "dismiss")}>Dismiss</button>{r.has_post && <button className="btn soft sm" disabled={busy} onClick={() => run(r, "hide_post")}>Hide post</button>}<button className="btn soft sm" disabled={busy} onClick={() => run(r, "hide_pet")}>Hide pet</button><button className="btn danger sm" disabled={busy} onClick={() => run(r, "suspend")}>Suspend account</button></div></div>)}</>}</Load><CompanionAdmin /></div></>);
+    <div className="chips"><button className="btn soft sm" disabled={busy} onClick={() => run(r, "dismiss")}>Dismiss</button>{r.has_post && <button className="btn soft sm" disabled={busy} onClick={() => run(r, "hide_post")}>Hide post</button>}<button className="btn soft sm" disabled={busy} onClick={() => run(r, "hide_pet")}>Hide pet</button><button className="btn danger sm" disabled={busy} onClick={() => run(r, "suspend")}>Suspend account</button></div></div>)}</>}</Load><VerifyAdmin /><CompanionAdmin /></div></>);
 }
 
 function CompanionAdmin() {
@@ -52,5 +52,14 @@ function CompanionAdmin() {
     <label className="btn soft block">{file ? "Change photo" : "Choose photo"}<input className="vh" type="file" accept="image/*" onChange={(e) => setFile(e.target.files?.[0] ?? null)} /></label>
     <button className="btn block" disabled={busy || !file || !f.name.trim() || !f.username} onClick={() => act(async () => { const photo = await uploadPhoto(file!); try { await rpc("create_companion", { p_data: { ...f, photo } }); } catch (e) { await removeMedia([photo]).catch(() => {}); throw e; } toast("Companion created"); await q.reload(); })}>Create companion</button>
     <button className="btn soft block" disabled={busy} onClick={() => act(async () => { const n = await rpc("companion_daily_post"); toast(n ? `Posted for ${n} companion${n > 1 ? "s" : ""}` : "Already posted today"); })}>Post today's companion activity</button>
+  </div>);
+}
+
+function VerifyAdmin() {
+  const { toast } = useApp(); const [act, busy] = useAction(); const [username, setUsername] = useState("");
+  return (<div className="card pad"><h3>Verified parent badge</h3>
+    <p className="small muted">Staff only. Verify a parent only after a real-world check (for example at a meetup or partner vet). Users cannot verify themselves.</p>
+    <Field label="Pet username to verify"><input className="in" value={username} maxLength={24} autoCapitalize="none" onChange={(e) => setUsername(e.target.value.toLowerCase())} /></Field>
+    <button className="btn soft block" disabled={busy || !username.trim()} onClick={() => act(async () => { await rpc("mod_verify_username", { p_username: username }); toast("Parent verified"); setUsername(""); })}>Verify parent</button>
   </div>);
 }

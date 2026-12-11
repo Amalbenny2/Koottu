@@ -1,6 +1,6 @@
 # Koottu (കൂട്ട്)
 
-A Social World Where Pets Connect. A mobile-first installable web app for pet parents.
+Find a safe walk / play buddy for your pet, near you, this week. A mobile-first installable web app for pet parents. See CRITIQUE.md for the honest product critique behind this direction.
 
 **Status:** tested on a local stand-in only. It has **not** yet run against a real Supabase project or on Windows. See TESTING.md.
 
@@ -37,6 +37,7 @@ Press **Ctrl+C** in the terminal to stop.
    - `supabase/migrations/0004_stories.sql`
    - `supabase/migrations/0005_global_location.sql`
    - `supabase/migrations/0006_companions.sql`
+   - `supabase/migrations/0007_relevance_pass.sql`
 
    **Do not run `supabase/local/shim.sql`.** If any file shows an error, stop and copy the exact message.
 3. In the Authentication settings:
@@ -86,3 +87,14 @@ See ROADMAP.md for what comes next.
 
 ## Not in this release
 Reels and video, communities and events, push notifications, saved posts, multi-photo posts, live connections (chat refreshes every few seconds), full Malayalam, distance-based search, breeding. Account deletion is immediate. Google sign-in is off unless you configure it.
+
+## Relevance Pass (December 2026) — what Amal must do
+After pulling this version: in the Supabase **SQL Editor**, run
+`supabase/migrations/0007_relevance_pass.sql` once, after 0004, 0005 and 0006
+(in that order, if they are not already run). Then locally:
+`git pull`, `npm run build`, `npm run preview`.
+0007 adds temperament / good-with / walk-time / vaccination fields, the daily
+walk log and streak, walk plans with a safety check-in, honest compatibility
+ranking in Discover, and a staff-only verified-parent badge. It is additive:
+existing pets and plans keep working. Until 0007 is run, the new screens will
+error where they call the new functions — run it before testing this version.

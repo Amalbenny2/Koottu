@@ -42,16 +42,20 @@ def sign_up(p, email, parent, pet, username):
 
 def run(browser):
     a = page_for(browser, "A"); b = page_for(browser, "B")
-    a.goto(BASE); expect(a.get_by_role("heading", name="A Social World Where Pets Connect.")).to_be_visible(); no_overflow(a, "landing"); shot(a, "01-landing")
+    a.goto(BASE); expect(a.get_by_role("heading", name="Find a safe walk buddy for your pet.")).to_be_visible(); no_overflow(a, "landing"); shot(a, "01-landing")
     sign_up(a, "anu@example.test", "Anu", "Milo", "milo_test"); step("account A: sign up, 18+ check, parent and pet setup with photo")
     sign_up(b, "biju@example.test", "Biju", "Luna", "luna_test"); step("account B: sign up and setup")
 
+    expect(a.get_by_role("heading", name=re.compile("Find a safe walk buddy near"))).to_be_visible()
+    btn(a, "Log today's walk").click(); expect(a.get_by_text("Walk logged today")).to_be_visible()
+    shot(a, "00-today"); no_overflow(a, "today hero"); step("A: Today walk hero and daily walk log")
     b.goto(BASE + "#/create"); b.locator("input[type=file]").set_input_files(PHOTO)
     b.get_by_label("Caption").fill("Luna at the park"); btn(b, "Everyone").click(); btn(b, "Share as Luna").click()
     expect(b.get_by_text("Luna at the park")).to_be_visible(); step("B shares a photo post")
 
     a.goto(BASE + "#/discover"); expect(a.get_by_role("heading", name="Luna, 3")).to_be_visible()
     expect(a.locator(".petcard img")).to_be_visible(); no_overflow(a, "discover"); shot(a, "02-discover")
+    expect(a.get_by_text(re.compile("Why Luna fits Milo"))).to_be_visible(); step("A: honest compatibility reasons on discover")
     btn(a, "Pass").click(); expect(a.get_by_text("No pets to show")).to_be_visible()
     btn(a, "Undo last pass").click(); expect(a.get_by_role("heading", name="Luna, 3")).to_be_visible(); step("A: discover, pass and undo")
     btn(a, "Filters").click(); a.get_by_label("Species").select_option("Cat"); btn(a, "Show pets").click()
@@ -74,11 +78,13 @@ def run(browser):
     btn(a, "Send").click(); expect(b.locator(".bub.big")).to_have_text("🐾🐶", timeout=10000)
     a.get_by_label("Message").fill("ab"); a.get_by_label("Message").press("ArrowLeft"); btn(a, "Add emoji").click(); btn(a, "Hearts").click(); btn(a, "💚").click()
     expect(a.get_by_label("Message")).to_have_value("a💚b"); a.get_by_label("Message").fill(""); step("emoji picker inserts at the cursor; emoji messages arrive large")
-    a.get_by_role("button", name="Plan a playdate").click(); a.get_by_label("Public place").fill("Subhash Park, Kochi")
+    a.get_by_role("button", name="Plan a walk or playdate").click(); a.get_by_label("Public place").fill("Subhash Park, Kochi")
     a.get_by_label("Date and time").fill("2027-02-01T17:00"); a.get_by_label("My pet's vaccinations are up to date").check(); btn(a, "Send plan").click()
     expect(a.get_by_text("Waiting for them to confirm")).to_be_visible()
-    btn(b, "Confirm").click(); expect(b.get_by_text("Playdate confirmed")).to_be_visible()
-    expect(a.get_by_text("Playdate confirmed")).to_be_visible(timeout=10000); no_overflow(a, "chat"); shot(a, "05-chat"); step("playdate proposed and confirmed")
+    btn(b, "Confirm").click(); expect(b.get_by_text("Walk confirmed")).to_be_visible()
+    expect(a.get_by_text("Walk confirmed")).to_be_visible(timeout=10000)
+    btn(a, "Check in").click(); expect(a.get_by_text("Checked in").first).to_be_visible(timeout=10000)
+    no_overflow(a, "chat"); shot(a, "05-chat"); step("walk ticket proposed, confirmed and checked in")
 
     a.goto(BASE + "#/pet/luna_test"); btn(a, "Follow").click(); expect(btn(a, "Following")).to_be_visible(); shot(a, "06-profile")
     a.goto(BASE + "#/home"); expect(a.get_by_text("Luna at the park")).to_be_visible()
@@ -122,15 +128,15 @@ def run(browser):
 
     b.goto(BASE + "#/settings"); btn(b, "Delete my account").click(); expect(btn(b, "Delete account")).to_be_disabled()
     b.get_by_label("Type DELETE to confirm").fill("DELETE"); btn(b, "Delete account").click()
-    expect(b.get_by_role("heading", name="A Social World Where Pets Connect.")).to_be_visible()
+    expect(b.get_by_role("heading", name="Find a safe walk buddy for your pet.")).to_be_visible()
     with Conn(DSN) as db: assert db.q("select count(*) from auth.users where email='biju@example.test'")[0][0] == "0"
     step("account deletion")
 
-    a.goto(BASE + "#/settings"); btn(a, "Log out").click(); expect(a.get_by_role("heading", name="A Social World Where Pets Connect.")).to_be_visible(); step("log out")
+    a.goto(BASE + "#/settings"); btn(a, "Log out").click(); expect(a.get_by_role("heading", name="Find a safe walk buddy for your pet.")).to_be_visible(); step("log out")
     a.goto(BASE); a.evaluate("navigator.serviceWorker.ready.then(()=>1)"); a.reload()
     cached = a.evaluate("caches.keys().then(async k=>(await Promise.all(k.map(async n=>(await (await caches.open(n)).keys()).map(r=>r.url)))).flat())")
     assert cached and not [u for u in cached if re.search(r"/(auth|rest|storage)/|config\.js", u)], cached
-    a.context.set_offline(True); a.reload(); expect(a.locator("body")).to_contain_text(re.compile("Pets Connect|offline", re.I)); step("service worker caches only app files; opens offline")
+    a.context.set_offline(True); a.reload(); expect(a.locator("body")).to_contain_text(re.compile("walk buddy|offline", re.I)); step("service worker caches only app files; opens offline")
 
 def more_flows(browser):
     """Decline, withdraw, unmatch, private follow approval and suspension."""

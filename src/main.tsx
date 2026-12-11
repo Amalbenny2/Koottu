@@ -9,7 +9,7 @@ import { Home, Create, CreateStory, Notifications } from "./social";
 import { Settings, Moderation } from "./settings";
 
 const route = () => location.hash.replace(/^#\/?/, "").split("/");
-const TABS = [["home", "Home", "home"], ["discover", "Discover", "search"], ["create", "Create", "plus"], ["matches", "Matches", "heart"], ["profile", "Profile", "user"]];
+const TABS = [["home", "Home", "home"], ["discover", "Buddies", "search"], ["create", "Create", "plus"], ["matches", "Matches", "heart"], ["profile", "Profile", "user"]];
 
 function Root() {
   const [path, setPath] = useState(route); const [me, setMe] = useState<Me | null>(null); const [error, setError] = useState("");
